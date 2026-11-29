@@ -851,18 +851,34 @@ function jump(b, instant) {
   cur = b; b.seen = true; jumps++;
   const fx = b.eye.x - b.pos.x, fz = b.eye.z - b.pos.z; let y1 = yaw, p1 = pitch;
   if (Math.hypot(fx, fz) > .25) { y1 = Math.atan2(-fx, -fz); y1 = yaw + Math.atan2(Math.sin(y1 - yaw), Math.cos(y1 - yaw)); p1 = pitch * .3; }
-  trans = instant ? null : { k: 0, T: clamp(.7 + dist / 380, .8, 2.4), from, y0: yaw, p0: pitch, y1, p1, arc: Math.min(40, dist * .1) };
+  trans = instant ? null : { k: 0, t: 0, ph: Math.random() * 6.283, T: clamp(1.1 + dist / 260, 1.3, 3.4), from, y0: yaw, p0: pitch, y1, p1, arc: Math.min(40, dist * .1) };
   if (instant) { yaw = y1; pitch = p1; }
   hud(); if (jumps > 2) hint.style.opacity = 0;
 }
+const _dir = new THREE.Vector3(), _side = new THREE.Vector3(), _up = new THREE.Vector3(), _base = new THREE.Vector3();
 function stepCamera(dt) {
-  if (trans) {
-    trans.k = Math.min(1, trans.k + dt / trans.T); const k = trans.k, e = k * k * (3 - 2 * k);
-    camera.position.lerpVectors(trans.from, cur.eye, e); camera.position.y += Math.sin(Math.PI * e) * trans.arc;
-    yaw = trans.y0 + (trans.y1 - trans.y0) * e; pitch = trans.p0 + (trans.p1 - trans.p0) * e;
+  let vy = yaw, vp = pitch, roll = 0;
+  if (trans) { // moth flight: fluttering, wandering line that spirals into the light
+    const tr = trans; tr.k = Math.min(1, tr.k + dt / tr.T); tr.t += dt;
+    const k = tr.k, e = k * k * (3 - 2 * k), env = Math.sin(Math.PI * e), t = tr.t, ph = tr.ph;
+    _base.lerpVectors(tr.from, cur.eye, e); _base.y += env * tr.arc;
+    _dir.subVectors(cur.eye, tr.from); const dist = _dir.length() || 1; _dir.divideScalar(dist);
+    _side.set(-_dir.z, 0, _dir.x); if (_side.lengthSq() < 1e-4) _side.set(1, 0, 0); _side.normalize(); _up.crossVectors(_side, _dir);
+    const amp = Math.min(3.2, dist * .07), flap = Math.sin(t * 21 + ph);
+    let sx = (Math.sin(t * 5.1 + ph) + .6 * Math.sin(t * 8.7 + ph * 2)) * amp * env;          // wander
+    let sy = (.7 * Math.sin(t * 6.3 + ph * 3) + .22 * flap) * amp * env;                       // bob + wingbeat
+    const sp = Math.max(0, (e - .5) / .5), sr = Math.min(4, dist * .12) * sp * (1 - e) * 4, sa = ph + (1 - e) * 13; // spiral in
+    sx += Math.cos(sa) * sr; sy += Math.sin(sa) * sr;
+    camera.position.copy(_base).addScaledVector(_side, sx).addScaledVector(_up, sy);
+    yaw = tr.y0 + (tr.y1 - tr.y0) * e; pitch = tr.p0 + (tr.p1 - tr.p0) * e;
+    // drawn to the light: keep turning toward it mid-flight
+    const lx = cur.pos.x - camera.position.x, ly = cur.pos.y - camera.position.y, lz = cur.pos.z - camera.position.z, lw = Math.min(1, env * 1.3) * (1 - sp * sp) * .9;
+    const ty = Math.atan2(-lx, -lz), tp = Math.atan2(ly, Math.hypot(lx, lz));
+    vy = yaw + Math.atan2(Math.sin(ty - yaw), Math.cos(ty - yaw)) * lw; vp = pitch + (tp - pitch) * lw;
+    roll = (Math.sin(t * 5.1 + ph) * .1 + flap * .025 + Math.cos(sa) * sp * (1 - e) * .5) * Math.min(1, env * 2);
     if (k >= 1) trans = null;
   } else camera.position.copy(cur.eye);
-  camera.rotation.set(pitch, yaw, 0);
+  camera.rotation.set(vp, vy, roll);
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); setScale(); }
   for (const o of skyGroup) if (o.isPoints) o.position.copy(camera.position);
 }
