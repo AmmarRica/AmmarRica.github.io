@@ -65,8 +65,12 @@ const rr = (a, b) => a + R() * (b - a), ri = (a, b) => Math.floor(rr(a, b + 1)),
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 /* ---------- layout (metres) ---------- */
-const NB = 8, BW = 72, BD = 30, AW = 12, SW = 8, EXT = 160;
-const HX = (NB * BW + (NB + 1) * AW) / 2, HZ = (NB * BD + (NB + 1) * SW) / 2;
+/* Block plan follows Uptown Charlotte inside the I-277 loop: near-square blocks split by a service alley,
+   Trade St and Tryon St crossing at the centre, the freeway ringing the whole grid. */
+const NBX = 8, NBZ = 7, BW = 72, BD = 58, AW = 12, SW = 8, EXT = 160;
+const AVN = ['Graham St', 'Mint St', 'Poplar St', 'Church St', 'Tryon St', 'College St', 'Brevard St', 'Caldwell St', 'Davidson St'];
+const STN = ['Stonewall St', '3rd St', '4th St', 'Trade St', '5th St', '6th St', '7th St', '9th St'];
+const HX = (NBX * BW + (NBX + 1) * AW) / 2, HZ = (NBZ * BD + (NBZ + 1) * SW) / 2;
 const ax = i => -HX + AW / 2 + i * (BW + AW);       // avenue centre x (runs along z)
 const sz = j => -HZ + SW / 2 + j * (BD + SW);       // street centre z (runs along x)
 const blockX = i => ax(i) + AW / 2, blockZ = j => sz(j) + SW / 2;
@@ -222,9 +226,9 @@ function bulb(kind, p, e, o) {
 const pool = (x, y, z, r, k = 1, c = 'r') => { const q = COL[c].rgb; PL.flat(x, y, z, r * 2, r * 2, [q[0] * 255 * k | 0, q[1] * 255 * k | 0, q[2] * 255 * k | 0], [0, 0, 1, 1]); };
 
 /* ---------- people / animals ---------- */
-const SKIN = [0x8a7466, 0x6e5a4c, 0x4a3a30, 0x9a8676], CLOTH = [0x2a2c33, 0x3b3f4a, 0x51463c, 0x232323, 0x5a5a5e, 0x37423a, 0x4a3a44, 0x6a6a66, 0x2f3a4c], HAIR = [0x0c0a09, 0x1e1712, 0x33302c, 0x3a2a1c];
-function humanInto(g) {
-  const sh = pk(CLOTH), pa = pk(CLOTH), sk = pk(SKIN);
+const SKIN = [0xd9b08c, 0xc09070, 0xa07250, 0x80583a, 0x5e3e28, 0x3a2416], CLOTH = [0x2a2c33, 0x3b3f4a, 0x51463c, 0x232323, 0x5a5a5e, 0x37423a, 0x4a3a44, 0x6a6a66, 0x2f3a4c], HAIR = [0x0c0a09, 0x1e1712, 0x33302c, 0x3a2a1c];
+function humanInto(g, skin) {
+  const sh = pk(CLOTH), pa = pk(CLOTH), sk = skin || pk(SKIN);
   g.box(-.1, 0, 0, .15, .82, .17, pa); g.box(.1, 0, 0, .15, .82, .17, pa);
   g.box(0, .82, 0, .42, .62, .24, sh);
   g.box(-.27, .84, 0, .11, .58, .13, sh); g.box(.27, .84, 0, .11, .58, .13, sh);
@@ -405,8 +409,8 @@ function unit(fx, fz, nx, nz, w, d, type) {
   const fu = furnish(type, w, d, T.c), ry = yawOf(nx, nz);
   const xz = (lx, lz) => { const q = F.w(lx, 0, lz); return [q[0], q[2]]; }, spots = [], stn = e => ({ p: xz(e[0], e[1]), yaw: ry + e[2] });
   for (let k = 0; k < 6; k++) spots.push(xz(rr(-hw + 1, hw - 1), rr(-d * .42, -1.1)));
-  const door = xz(dx, 1.1), bx = blockX(CB[0]), W = BW - 4, D = BD - 4, t = clamp(door[0] - (bx + 2), 0, W);
-  places[type].push({ type, bi: CB[0], bj: CB[1], door, inside: xz(dx, -1), spots, u: nz < 0 ? t : W + D + (W - t),
+  const door = xz(dx, 1.1), bx = blockX(CB[0]), W = BW - 4, D = BD - 4, t = clamp(door[0] - (bx + 2), 0, W), zr = door[1] - (blockZ(CB[1]) + 2);
+  places[type].push({ type, bi: CB[0], bj: CB[1], door, inside: xz(dx, -1), spots, u: zr < 5 ? t : zr > D - 5 ? W + D + (W - t) : t < W / 2 ? 2 * W + D + D / 2 : W + D / 2,
     desks: fu.desks.map(stn), seats: fu.seats.map(stn), stove: fu.stove && stn(fu.stove), beds: fu.beds.map(x => ({ spot: xz(x + .78, -d + 1.7), foot: xz(x, -d + 2.25), yaw: ry })) });
   frame();
 }
@@ -467,12 +471,26 @@ function tower(x0, z0, w, d, fl) {
 
 /* ---------- street furniture ---------- */
 function lamp(x, z, nx, nz, y0 = .18, bridge = false) {
-  const c = 'w', kind = bridge ? 'Bridge lamp' : nz ? 'Street lamp' : 'Avenue lamp';
+  const c = 'w', kind = bridge ? 'Road lamp' : nz ? 'Street lamp' : 'Avenue lamp';
   F.cyl(x, y0, z, .11, .07, 7, 0x222224, 6); F.cyl(x, y0, z, .2, .14, .5, 0x222224, 6);
   F.box(x + nx * .85, y0 + 6.95, z + nz * .85, nx ? 1.9 : .09, .09, nz ? 1.9 : .09, 0x222224);
   const hx = x + nx * 1.7, hz = z + nz * 1.7; F.box(hx, y0 + 6.84, hz, .6, .14, .6, 0x1a1a1c);
   bulb(kind, [hx, y0 + 6.74, hz], [hx, y0 + 6.3, hz], { size: 3.4, lum: 70, r: .17, c, nav: true, night: true });
   pool(hx, y0 + .04, hz, 11, rr(.42, .6), c);
+}
+function pedLamp(x, z, y0 = .18) {   // short post-top lamp for the footpath
+  F.cyl(x, y0, z, .09, .06, 3.6, 0x222224, 6); F.cyl(x, y0 + 3.6, z, .2, .26, .12, 0x1a1a1c, 6); F.cyl(x, y0 + 4.0, z, .24, .05, .2, 0x1a1a1c, 6);
+  bulb('Sidewalk lamp', [x, y0 + 3.86, z], [x, y0 + 4.4, z], { size: 2.4, lum: 38, r: .15, c: 'w', nav: true, night: true }); pool(x, y0 + .04, z, 6.5, rr(.4, .55), 'w');
+}
+function alley(bx, bz) {   // service lane through the middle of the block
+  const z = bz + BD / 2; F.box(bx + BW / 2, .18, z, BW - 7, .02, 5, 0x232325);
+  for (const x of [bx + 12, bx + 36, bx + 60]) {
+    F.box(x, 4.55, z, .05, .05, 5, 0x151515); F.box(x, 4.2, z, .4, .35, .4, 0x1a1a1c);
+    bulb('Alley lamp', [x, 4.12, z], [x, 3.6, z], { size: 2.4, lum: 42, r: .13, c: 'w', nav: true, night: true }); pool(x, .23, z, 6, rr(.4, .55), 'w');
+  }
+  for (let k = ri(3, 6); k--;) { const x = bx + rr(7, BW - 7), sd = ch(.5) ? 1 : -1;
+    if (ch(.6)) { F.box(x, .2, z + sd * 1.7, 1.9, 1.15, 1, pk([0x1e3a2a, 0x24303c, 0x3a2a22])); F.box(x, 1.35, z + sd * 1.7, 2, .08, 1.1, 0x15171a); }
+    else { F.box(x, .2, z + sd * 1.9, .7, .6, .6, 0x4a3a2a); if (ch(.5)) F.box(x + .1, .8, z + sd * 1.9, .55, .5, .55, 0x4a3a2a, .4); } }
 }
 function tree(x, z, y0 = .18, s = rr(.8, 1.3)) {
   F.box(x, y0 - .02, z, 1.3, .04, 1.3, 0x14110f); F.cyl(x, y0, z, .16 * s, .1 * s, 2.8 * s, 0x1d1814, 5);
@@ -501,10 +519,11 @@ function furniture(bx, bz, skipProps) {
     if (nz) {
       const z = nz < 0 ? bz + .9 : bz + BD - .9;
       for (let k = 0; k < 4; k++) lamp(bx + 9 + 18 * k, z, 0, nz);
+      pedLamp(bx + 4.5, z); pedLamp(bx + BW - 4.5, z);
       for (let k = 0; k < 3; k++) { if (ch(.8)) tree(bx + 18 + 18 * k, z); if (!skipProps && ch(.7)) prop(bx + 13.5 + 18 * k + (ch(.5) ? 9 : 0), z + nz * -0.2, 0); }
     } else {
       const x = nx < 0 ? bx + .9 : bx + BW - .9;
-      lamp(x, bz + BD / 2, nx, 0); if (ch(.8)) tree(x, bz + 8); if (!skipProps && ch(.7)) prop(x, bz + 22, 1);
+      lamp(x, bz + BD * .25, nx, 0); lamp(x, bz + BD * .75, nx, 0); if (ch(.8)) tree(x, bz + 8); if (ch(.8)) tree(x, bz + BD - 8); if (!skipProps && ch(.7)) prop(x, bz + 22, 1);
       if (!skipProps && ch(.55)) { const vx = nx < 0 ? bx + 3.05 : bx + BW - 3.05, ry = nx < 0 ? -Math.PI / 2 : Math.PI / 2; vending(vx, bz + 11, ry); if (ch(.5)) vending(vx, bz + 12.1, ry); }
     }
   }
@@ -599,6 +618,44 @@ function stacker(x0, z0, w, row) {
   for (const c of cars) parkCar(c[0], c[2], yawOf(0, nz), c[1], true);
 }
 
+/* ---------- landmark blocks ---------- */
+function floodTower(x, z, h, tx, tz) {
+  F.cyl(x, .18, z, .5, .3, h, 0x3a3c40, 6); F.box(x, h, z, 4.4, 2.6, .5, 0x1a1a1c, Math.atan2(tx - x, tz - z));
+  const dx = tx - x, dz = tz - z, l = Math.hypot(dx, dz) || 1;
+  for (const a of [-1.4, 0, 1.4]) { const px = x + (dz / l) * a, pz = z - (dx / l) * a; bulb('Floodlight', [px + dx / l * .4, h + 1.4, pz + dz / l * .4], [px + dx / l * 1.4, h + 1.2, pz + dz / l * 1.4], { size: 7, lum: 90, r: .32, c: 'c' }); }
+}
+function stadium(bx, bz) {
+  const cx = bx + BW / 2, cz = bz + BD / 2;
+  F.box(cx, .18, cz, 46, .05, 27, 0x1d3d24); for (let k = -4; k <= 4; k++) MK.flat(cx + k * 4.6, .24, cz, .12, 25, PAINT); MK.flat(cx, .24, cz - 12.7, 43, .14, PAINT); MK.flat(cx, .24, cz + 12.7, 43, .14, PAINT);
+  for (const a of [-1, 1]) { F.box(cx + a * 22.4, .2, cz - 1.4, .12, 3.2, .12, 0x8a8a84); F.box(cx + a * 22.4, .2, cz + 1.4, .12, 3.2, .12, 0x8a8a84); F.box(cx + a * 22.4, 2.4, cz, .12, .12, 2.9, 0x8a8a84); }
+  for (let k = 0; k < 5; k++) { const hx = 24.5 + k * 2.3, hz = 15 + k * 2.3, h = 1.2 + k * 1.9, col = k % 2 ? 0x33383f : 0x2a2e34;
+    F.box(cx, .18, cz - hz, hx * 2 + 2.3, h, 2.3, col); F.box(cx, .18, cz + hz, hx * 2 + 2.3, h, 2.3, col); F.box(cx - hx, .18, cz, 2.3, h, hz * 2 - 2.3, col); F.box(cx + hx, .18, cz, 2.3, h, hz * 2 - 2.3, col); }
+  const ox = 35.4, oz = 26, H = 13; for (const [x, z, w, d] of [[cx, cz - oz, ox * 2, 1.2], [cx, cz + oz, ox * 2, 1.2], [cx - ox, cz, 1.2, oz * 2], [cx + ox, cz, 1.2, oz * 2]]) { F.box(x, .18, z, w, H, d, 0x41454c); occ.push([x - w / 2, .18, z - d / 2, x + w / 2, H, z + d / 2]); }
+  NEC = COL.b.hex; NE.box(cx, H - .6, cz - oz - .65, ox * 2, .16, .06, NEC); NE.box(cx, H - .6, cz + oz + .65, ox * 2, .16, .06, NEC);
+  F.box(cx, H, cz - oz, 16, 6, 1, 0x101114); NE.box(cx, H + 1, cz - oz + .55, 14, 4, .06, 0x16305a);
+  bulb('Scoreboard', [cx, H + 5.6, cz - oz + .6], [cx, H + 3, cz - oz + 4], { size: 6, lum: 50, r: .12, c: 'b' });
+  for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) floodTower(cx + a * 33.5, cz + b * 24.2, 30, cx, cz);
+}
+function ballpark(bx, bz) {
+  const cx = bx + BW / 2, cz = bz + BD / 2, hx = bx + 16, hz = bz + BD - 12;   // home plate in the south-west
+  F.box(cx, .18, cz, BW - 7, .05, BD - 7, 0x1d3d24); F.box(hx + 9, .2, hz - 9, 13, .05, 13, 0x4a3524, Math.PI / 4); F.box(hx + 9, .22, hz - 9, 9, .05, 9, 0x1d3d24, Math.PI / 4);
+  for (const [a, b] of [[0, 0], [12.7, 0], [12.7, -12.7], [0, -12.7]]) MK.flat(hx + a, .28, hz + b, .6, .6, 0xd8d8d0);
+  for (let k = 0; k < 4; k++) { const o = 3 + k * 2.2, h = 1.2 + k * 1.8, col = k % 2 ? 0x33383f : 0x2a2e34;
+    F.box(bx + 10.5 - o, .18, cz + 6, 2.2, h, BD - 22, col); F.box(cx - 6, .18, bz + BD - 6.5 + o, BW - 30, h, 2.2, col); }
+  F.box(bx + 5, .18, cz, .5, 9, BD - 8, 0x41454c); F.box(cx, .18, bz + BD - 4.2, BW - 9, 9, .5, 0x41454c); occ.push([bx + 4.7, .18, bz + 4, bx + 5.3, 9, bz + BD - 4], [bx + 4.5, .18, bz + BD - 4.5, bx + BW - 4.5, 9, bz + BD - 3.9]);
+  F.box(bx + BW - 5, .18, cz - 4, .4, 3.2, BD - 20, 0x1e3a2a); F.box(cx + 6, .18, bz + 5, BW - 26, 3.2, .4, 0x1e3a2a);
+  F.box(bx + BW - 12, .18, bz + 7, 12, 9, 1, 0x101114); NE.box(bx + BW - 12, 3.4, bz + 7.55, 10.5, 5, .06, 0x16305a); bulb('Scoreboard', [bx + BW - 12, 9.5, bz + 7.6], [bx + BW - 13, 7, bz + 11], { size: 5, lum: 46, r: .12, c: 'b' });
+  floodTower(bx + 7, bz + 8, 24, hx + 14, hz - 14); floodTower(bx + BW - 7, bz + BD - 7, 24, hx + 14, hz - 14); floodTower(bx + 7, bz + BD - 7, 24, hx + 14, hz - 14); floodTower(bx + BW - 7, bz + 22, 24, hx + 14, hz - 14);
+}
+function arena(bx, bz) {
+  const cx = bx + BW / 2, cz = bz + BD / 2, W = 60, D = 46, H = 21;
+  F.box(cx, .18, cz, W, H, D, 0x3c4048); occ.push([cx - W / 2, .18, cz - D / 2, cx + W / 2, H, cz + D / 2]); F.box(cx, H, cz, W - 8, 2.5, D - 8, 0x30343a); F.box(cx, H + 2.5, cz, W - 22, 1.6, D - 22, 0x282c32);
+  for (const sd of [-1, 1]) { GLS.box(cx, .6, cz + sd * (D / 2 + .1), W - 10, 6, .12, 0); F.box(cx, 6.8, cz + sd * (D / 2 + 1.6), W - 14, .4, 3.4, 0x202226);
+    NE.box(cx, 7.3, cz + sd * (D / 2 + 3.3), W - 14, .22, .08, COL.r.hex); bulb('Arena marquee', [cx, 6.6, cz + sd * (D / 2 + 3.3)], [cx, 5.6, cz + sd * (D / 2 + 5)], { size: 5, lum: 50, r: .1, c: 'r' }); pool(cx, .23, cz + sd * (D / 2 + 3), 12, .5, 'r'); }
+  for (const y of [10, 15]) { NE.box(cx, y, cz - D / 2 - .06, W, .2, .06, COL.b.hex); NE.box(cx, y, cz + D / 2 + .06, W, .2, .06, COL.b.hex); NE.box(cx - W / 2 - .06, y, cz, .06, .2, D, COL.b.hex); NE.box(cx + W / 2 + .06, y, cz, .06, .2, D, COL.b.hex); }
+  for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) bulb('Roof beacon', [cx + a * (W / 2 - 5), H + 2.9, cz + b * (D / 2 - 5)], [cx + a * (W / 2 - 5), H + 3.6, cz + b * (D / 2 - 5)], { size: 3, lum: 25, r: .16, blink: [2, .5, (a + b) * .25] });
+}
+
 /* ---------- special blocks ---------- */
 function park(bx, bz) {
   const cx = bx + BW / 2, cz = bz + BD / 2, y = .24;
@@ -650,15 +707,16 @@ function site(bx, bz) {
 /* ---------- build the city ---------- */
 const ASPH = 0x1b1b1e, PAINT = 0x8c8c86;
 F.box(0, -6, 0, 2 * HX + 10, 6, 2 * HZ + 10, ASPH);
-const cent = (i, j) => Math.max(Math.exp(-((i - 2.1) ** 2 + (j - 5.4) ** 2) / 3.2), Math.exp(-((i - 5.3) ** 2 + (j - 2.4) ** 2) / 3.6));
-const PARK = [4, 4], SITE = [1, 2];
-for (let i = 0; i < NB; i++) for (let j = 0; j < NB; j++) {
+const cent = (i, j) => Math.exp(-((i - 4) ** 2 / 2.4 + (j - 3) ** 2 / 5.5));   // skyline peaks where Trade meets Tryon
+const SPECIAL = { '0,0': 'stadium', '0,1': 'ballpark', '2,0': 'park', '6,3': 'arena', '6,5': 'park', '5,6': 'site' };
+for (let i = 0; i < NBX; i++) for (let j = 0; j < NBZ; j++) {
   const bx = blockX(i), bz = blockZ(j); CB = [i, j];
   F.box(bx + BW / 2, 0, bz + BD / 2, BW, .18, BD, 0x3a3a3d);
   for (let x = 3; x < BW; x += 3) { MK.flat(bx + x, .185, bz + 1.75, .04, 3.4, 0x29292b); MK.flat(bx + x, .185, bz + BD - 1.75, .04, 3.4, 0x29292b); }
-  if (i === PARK[0] && j === PARK[1]) { park(bx, bz); furniture(bx, bz, true); continue; }
-  if (i === SITE[0] && j === SITE[1]) { site(bx, bz); furniture(bx, bz, true); continue; }
-  const c = cent(i + .5, j + .5), X0 = bx + 3.5, Z0 = bz + 3.5; let cell = 0;
+  const sp = SPECIAL[i + ',' + j];
+  if (sp) { ({ park, site, stadium, ballpark, arena })[sp](bx, bz); furniture(bx, bz, true); continue; }
+  const c = cent(i + .5, j + .5), X0 = bx + 3.5; alley(bx, bz);
+  for (let half = 0; half < 2; half++) { const Z0 = bz + 3.5 + half * 28; let cell = 0;   // two rows of lots either side of the alley
   while (cell < 25) {
     const rem = 25 - cell; let wc;
     if (rem >= 7 && ch(.1 + .62 * c)) {
@@ -682,6 +740,7 @@ for (let i = 0; i < NB; i++) for (let j = 0; j < NB; j++) {
     }
     cell += wc;
   }
+  }
   furniture(bx, bz, false);
   if ((i * 3 + j) % 5 === 0) subway(bx + BW - 16, bz + 1.9);
 }
@@ -694,10 +753,10 @@ for (let i = 0; i < NB; i++) for (let j = 0; j < NB; j++) {
 
 /* roads: markings, crosswalks, bridges, parked cars */
 const LZ = HZ + 5 + EXT, LX = HX + 5 + EXT;
-for (let i = 0; i <= NB; i++) {
+for (let i = 0; i <= NBX; i++) {
   const x = ax(i);
-  for (let z = -LZ; z < LZ; z += 9) { let ok = true; for (let j = 0; j <= NB; j++) if (Math.abs(z + 1.5 - sz(j)) < 10) ok = false; if (ok) MK.flat(x, .03, z + 1.5, .16, 3, PAINT); }
-  for (let j = 0; j < NB; j++) for (const s of [-1, 1]) {
+  for (let z = -LZ; z < LZ; z += 9) { let ok = true; for (let j = 0; j <= NBZ; j++) if (Math.abs(z + 1.5 - sz(j)) < 10) ok = false; if (ok) MK.flat(x, .03, z + 1.5, .16, 3, PAINT); }
+  for (let j = 0; j < NBZ; j++) for (const s of [-1, 1]) {
     MK.flat(x + s * 4, .03, blockZ(j) + BD / 2, .1, BD - 10, 0x55554f);
     for (let z = blockZ(j) + 6; z < blockZ(j) + BD - 5; z += 5.9) bay(x + s * 5, z, aDir(i) > 0 ? Math.PI : 0, s, 0);
   }
@@ -707,9 +766,9 @@ for (let i = 0; i <= NB; i++) {
     for (let k = 0; k < 5; k++) { const z = s * (HZ + 18 + k * 34); F.box(x, -9, z, AW, 7.8, 3, 0x2a2a2e); F.box(x - AW / 2 - 1.2, 0, z, .7, 9, .7, 0x2e2e34); F.box(x + AW / 2 + 1.2, 0, z, .7, 9, .7, 0x2e2e34); F.box(x, 9, z, AW + 3.4, .6, .9, 0x2e2e34); lamp(x + (k % 2 ? 1 : -1) * (AW / 2 + .4), z + 2, k % 2 ? -1 : 1, 0, 0, true); }
   }
 }
-for (let j = 0; j <= NB; j++) {
+for (let j = 0; j <= NBZ; j++) {
   const z = sz(j);
-  for (let i = 0; i < NB; i++) for (const s of [-1, 1]) {
+  for (let i = 0; i < NBX; i++) for (const s of [-1, 1]) {
     MK.flat(blockX(i) + BW / 2, .03, z + s * 2, BW - 12, .1, 0x55554f);
     for (let x = blockX(i) + 8; x < blockX(i) + BW - 7; x += 5.9) bay(x, z + s * 3, -sDir(j) * Math.PI / 2, 0, s);
   }
@@ -732,7 +791,7 @@ function signal(px, pz, hx, hz, fx, fz, grp, heads) {
   F.box(px + fx * .16, 2.7, pz + fz * .16, fx ? .14 : .36, .4, fz ? .14 : .36, 0x101010);
   bulb("Don't walk", [px + fx * .26, 2.9, pz + fz * .26], [px + fx * .8, 2.9, pz + fz * .8], { size: 1.5, lum: 10, r: .08, sig: [grp, 'w'] });
 }
-for (let i = 0; i <= NB; i++) for (let j = 0; j <= NB; j++) {
+for (let i = 0; i <= NBX; i++) for (let j = 0; j <= NBZ; j++) {
   const x = ax(i), z = sz(j), da = aDir(i), ds = sDir(j);
   for (const s of [-1, 1]) {
     for (let k = -5.4; k <= 5.5; k += 1.2) MK.flat(x + k, .03, z + s * 5.75, .6, 3, PAINT);
@@ -744,13 +803,31 @@ for (let i = 0; i <= NB; i++) for (let j = 0; j <= NB; j++) {
   if (ch(.3)) { const mx = x + rr(-3, 3), mz = z + rr(-2, 2); MK.flat(mx, .03, mz, .9, .9, 0x101012); }
 }
 
+/* I-277: elevated loop around the whole grid */
+const RXH = HX + 75, RZH = HZ + 75, FWY = 8;
+{
+  const C = 0x3a3c42, clear = (v, f, n) => { for (let k = 0; k <= n; k++) if (Math.abs(v - f(k)) < 10) return false; return true; };
+  for (const sd of [-1, 1]) {
+    F.box(0, FWY - .9, sd * RZH, 2 * RXH + 18, .9, 18, ASPH); F.box(0, FWY, sd * (RZH - 8.8), 2 * RXH + 18, 1, .4, C); F.box(0, FWY, sd * (RZH + 8.8), 2 * RXH + 18, 1, .4, C); F.box(0, FWY, sd * RZH, 2 * RXH - 18, .5, .5, C);
+    F.box(sd * RXH, FWY - .9, 0, 18, .9, 2 * RZH - 18, ASPH); F.box(sd * (RXH - 8.8), FWY, 0, .4, 1, 2 * RZH - 18, C); F.box(sd * (RXH + 8.8), FWY, 0, .4, 1, 2 * RZH + 18, C); F.box(sd * RXH, FWY, 0, .5, .5, 2 * RZH - 18, C);
+    for (let x = -RXH; x <= RXH; x += 26) { if (clear(x, ax, NBX)) for (const o of [-5.5, 5.5]) F.box(x, -.1, sd * RZH + o, 1.5, FWY - .8, 1.5, 0x33353a);
+      for (const o of [-4.4, 4.4]) for (let q = 0; q < 2; q++) MK.flat(x + q * 13, FWY + .02, sd * RZH + o, 4, .16, PAINT); }
+    for (let z = -RZH + 26; z <= RZH - 26; z += 26) { if (clear(z, sz, NBZ)) for (const o of [-5.5, 5.5]) F.box(sd * RXH + o, -.1, z, 1.5, FWY - .8, 1.5, 0x33353a);
+      for (const o of [-4.4, 4.4]) for (let q = 0; q < 2; q++) MK.flat(sd * RXH + o, FWY + .02, z + q * 13, .16, 4, PAINT); }
+    for (let x = -RXH + 20; x < RXH; x += 52) lamp(x, sd * (RZH + 8.2), 0, -sd, FWY, true);
+    for (let z = -RZH + 30; z < RZH - 20; z += 52) lamp(sd * (RXH + 8.2), z, -sd, 0, FWY, true);
+    // overhead gantries
+    for (const x of [-RXH / 2, RXH / 2]) { F.box(x, FWY, sd * RZH - 8.6, .5, 7, .5, C); F.box(x, FWY, sd * RZH + 8.6, .5, 7, .5, C); F.box(x, FWY + 6.6, sd * RZH, .5, .5, 17.6, C); F.box(x + .3, FWY + 4.6, sd * RZH + sd * 4.3, .15, 2.2, 6.4, 0x163a26); }
+  }
+}
+
 /* static meshes */
 const add = (g, m) => { const o = g.mesh(m); o.frustumCulled = false; o.matrixAutoUpdate = false; scene.add(o); return o; };
 { const gm = add(GLS, glassMat); gm.renderOrder = 1; }
 add(F, flatMat); add(BG[0], bMat[0]); add(BG[1], bMat[1]); add(NE, neonMat); add(SG, signMat); add(MK, markMat);
 const poolMesh = add(PL, poolMat); poolMesh.renderOrder = 2;
-const water = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshLambertMaterial({ color: 0x05080c }));
-water.rotation.x = -Math.PI / 2; water.position.y = -4.5; scene.add(water);
+const water = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshLambertMaterial({ color: 0x121812 }));
+water.rotation.x = -Math.PI / 2; water.position.y = -.06; scene.add(water);
 // sky
 {
   const n = 1800, p = new Float32Array(n * 3);
@@ -769,7 +846,7 @@ function addLane(axis, c, dir, grp, stops, L, n, types, speed) {
   const lane = { axis, c, dir, grp, stops, L, vs: [] }; lanes.push(lane);
   for (let k = 0; k < n; k++) {
     const type = types(), g = new Geo(false, 512), info = carInto(g, type, carCol(type)), mesh = g.mesh(flatMat);
-    mesh.rotation.y = axis === 'z' ? (dir > 0 ? Math.PI : 0) : -dir * Math.PI / 2;
+    if (axis !== 'loop') mesh.rotation.y = axis === 'z' ? (dir > 0 ? Math.PI : 0) : -dir * Math.PI / 2;
     const v = { lane, mesh, len: info.len, s: -L + (k + rr(.15, .85)) * 2 * L / n, max: rr(speed[0], speed[1]), speed: 0, tails: [], type };
     v.speed = v.max;
     for (const t of info.tails) v.tails.push(bulb(type === 'bike' ? 'Bike light' : type === 'bus' ? 'Bus tail light' : type === 'taxi' ? 'Taxi tail light' : 'Tail light', t, [t[0], t[1] + .12, t[2] + .55], { par: mesh, size: type === 'bike' ? 1 : 1.5, lum: 7, r: type === 'bike' ? .05 : .085 }));
@@ -782,15 +859,16 @@ function addLane(axis, c, dir, grp, stops, L, n, types, speed) {
   }
 }
 const mix = () => ch(.07) ? 'police' : carType(), bike = () => 'bike';
-for (let i = 0; i <= NB; i++) {
-  const d = aDir(i), stops = []; for (let j = 0; j <= NB; j++) stops.push(sz(j) - d * 8.3);
+for (let i = 0; i <= NBX; i++) {
+  const d = aDir(i), stops = []; for (let j = 0; j <= NBZ; j++) stops.push(sz(j) - d * 8.3);
   addLane('z', ax(i) - 2, d, 'A', stops, LZ, 4, mix, [9, 13]); addLane('z', ax(i) + 2, d, 'A', stops, LZ, 4, mix, [9, 13]);
   if (i % 2 === 0) addLane('z', ax(i) + d * 3.55, d, 'A', stops, LZ, 2, bike, [4.5, 6.5]);
 }
-for (let j = 0; j <= NB; j++) {
-  const d = sDir(j), stops = []; for (let i = 0; i <= NB; i++) stops.push(ax(i) - d * 10.3);
+for (let j = 0; j <= NBZ; j++) {
+  const d = sDir(j), stops = []; for (let i = 0; i <= NBX; i++) stops.push(ax(i) - d * 10.3);
   addLane('x', sz(j), d, 'S', stops, LX, 6, () => { const t = carType(); return t === 'bus' ? 'sedan' : t; }, [8, 11]);
 }
+for (const [off, d] of [[-6.6, 1], [-2.4, 1], [2.4, -1], [6.6, -1]]) { const hx = RXH + off, hz = RZH + off; addLane('loop', { hx, hz }, d, 'F', [], 2 * (hx + hz), 12, () => { const t = carType(); return t === 'bus' ? 'truck' : t; }, [17, 24]); }
 const red = { A: false, S: true }, sig = { A: 'g', S: 'r' };
 function stepTraffic(t, dt) {
   const ph = t % 26; sig.A = ph < 9 ? 'g' : ph < 11 ? 'y' : 'r'; sig.S = ph >= 13 && ph < 22 ? 'g' : ph >= 22 && ph < 24 ? 'y' : 'r'; red.A = sig.A === 'r'; red.S = sig.S === 'r';
@@ -801,7 +879,13 @@ function stepTraffic(t, dt) {
     const brake = target < v.speed - .05 || v.speed < .4;
     v.speed += clamp(target - v.speed, -9 * dt, 2.6 * dt); if (v.speed < 0) v.speed = 0;
     v.s += v.speed * ln.dir * dt; if (v.s > ln.L) v.s -= 2 * ln.L; else if (v.s < -ln.L) v.s += 2 * ln.L;
-    if (ln.axis === 'z') v.mesh.position.set(ln.c, 0, v.s); else v.mesh.position.set(v.s, 0, ln.c);
+    if (ln.axis === 'z') v.mesh.position.set(ln.c, 0, v.s); else if (ln.axis === 'x') v.mesh.position.set(v.s, 0, ln.c);
+    else { // freeway loop: s runs clockwise round a rectangle
+      const hx = ln.c.hx, hz = ln.c.hz, u = v.s + ln.L; let x, z, tx, tz;
+      if (u < 2 * hx) { x = -hx + u; z = -hz; tx = 1; tz = 0; } else if (u < 2 * hx + 2 * hz) { x = hx; z = -hz + u - 2 * hx; tx = 0; tz = 1; }
+      else if (u < 4 * hx + 2 * hz) { x = hx - (u - 2 * hx - 2 * hz); z = hz; tx = -1; tz = 0; } else { x = -hx; z = hz - (u - 4 * hx - 2 * hz); tx = 0; tz = -1; }
+      v.mesh.position.set(x, FWY, z); v.mesh.rotation.y = Math.atan2(-tx * ln.dir, -tz * ln.dir);
+    }
     const on = brake ? 1 : .42; for (const b of v.tails) b.on += (on - b.on) * Math.min(1, dt * 14);
   }
 }
@@ -866,8 +950,14 @@ function route(bi, bj, u, P, out) {
   ringWalk(bi, bj, u, P.u, out); out.push(P.door, P.inside);
 }
 const HR = DAY / 24;   // real seconds per city hour
-const wGeo = new Geo(false, 256); humanInto(wGeo);
-const walkMesh = new THREE.InstancedMesh(wGeo.mesh(flatMat).geometry, new THREE.MeshLambertMaterial({ vertexColors: true }), AN); walkMesh.frustumCulled = false; scene.add(walkMesh);
+/* ten body models (six skin tones, different clothes, hair and hats); each person also gets their own height and build */
+const NV = 10, walkMat = new THREE.MeshLambertMaterial({ vertexColors: true }), walkVars = [];
+for (let v = 0; v < NV; v++) { const g = new Geo(false, 256); humanInto(g, SKIN[v % SKIN.length]); const m = new THREE.InstancedMesh(g.mesh(flatMat).geometry, walkMat, Math.ceil(AN / NV)); m.frustumCulled = false; scene.add(m); walkVars.push(m); }
+const EVE = ['bar', 'club', 'diner', 'park', 'park', 'market', 'library'];
+function plan(a) {   // each morning: where to go tonight, and whether there is shopping to do
+  a.fun = near(places[pk2(EVE)], a.home, 2.4); a.fspot = pk2(a.fun.spots);
+  a.errand = Math.random() < .35 ? near(places.market, a.work, 1) : null; a.espot = a.errand && pk2(a.errand.spots);
+}
 const barMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(.6, .07, .03), new THREE.MeshBasicMaterial({ color: 0xffffff }), AN); barMesh.frustumCulled = false; scene.add(barMesh);    // hunger meter over every head
 const sayMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.13, 0), new THREE.MeshBasicMaterial({ color: 0x9fc4ff }), AN); sayMesh.frustumCulled = false; scene.add(sayMesh);  // who is speaking
 const bdist = (a, b) => Math.abs(a.bi - b.bi) + Math.abs(a.bj - b.bj);
@@ -877,7 +967,7 @@ const FIRST = ['Ada', 'Bo', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hana', 'Ivo', 'Ju
 const LAST = ['Abe', 'Brandt', 'Cruz', 'Dunn', 'Egan', 'Frost', 'Gray', 'Holt', 'Ito', 'Jung', 'Kerr', 'Lund', 'Mora', 'Nash', 'Ochoa', 'Park', 'Quist', 'Rao', 'Sato', 'Tran', 'Ueda', 'Voss', 'Wu', 'Zane'];
 /* what should this person be doing right now? sets a.gP (place), a.gs (spot), a.gyaw, a.gact */
 function decide(a) {
-  const t = ((clock - a.o) % 24 + 24) % 24, night = t < 6.8 || t >= 23, G = (P, s, yaw, act) => { a.gP = P; a.gs = s; a.gyaw = yaw; a.gact = act; };
+  const t = ((clock - a.o) % 24 + 24) % 24, night = a.late ? (t >= 1 && t < 7.8) : (t < 6.8 || t >= 23), G = (P, s, yaw, act) => { a.gP = P; a.gs = s; a.gyaw = yaw; a.gact = act; };
   if ((night && a.hunger < .92) || a.energy < .06 || (a.act === 'sleep' && a.doing && a.energy < .45 && night)) return G(a.home, a.bed.spot, a.bed.yaw, 'sleep');
   if (a.meal || a.hunger > .65) {                              // hungry: cook at home if home is handy, otherwise eat out
     if (!a.meal) a.meal = (a.at === a.home || bdist(a.at, a.home) <= bdist(a.at, a.lunch)) ? 1 : 3;
@@ -885,8 +975,10 @@ function decide(a) {
     if (a.meal === 2) return G(a.home, a.seat.p, a.seat.yaw, 'eat');
     return G(a.lunch, a.lseat, undefined, 'eat');
   }
+  if (a.kid) return t >= 8.5 && t < 17.5 ? G(a.fun, a.fspot, undefined, 'social') : G(a.home, a.seat.p, a.seat.yaw, 'idle');   // children play in the park
   if (t >= 7.4 && t < 17.5) return G(a.work, a.desk.p, a.desk.yaw, 'work');
-  if (t >= 17.5 && t < 21.6) return G(a.fun, a.fspot, undefined, 'social');
+  if (a.errand && t >= 17.5 && t < 18.7) return G(a.errand, a.espot, undefined, 'shop');
+  if ((t >= 17.5 && t < 21.6) || (a.late && (t >= 17.5 || t < 1))) return G(a.fun, a.fspot, undefined, 'social');
   return G(a.home, a.seat.p, a.seat.yaw, 'idle');
 }
 {
@@ -899,10 +991,13 @@ function decide(a) {
     const night = ch(.14), wt = night ? pk(['hospital', 'bar', 'club', 'diner']) : pk(jobs);
     const work = near(places[wt], home, 1.2, q => (q.free || (q.free = q.desks.slice())).length) || near(places.office, home, 1.2, q => (q.free || (q.free = q.desks.slice())).length) || near(places[wt], home);
     const desk = (work.free && work.free.pop()) || work.desks[0], lunch = near(places.diner, work, .6), fun = near(places[pk(eve)], home, 2.4);
-    const a = { id: i, name: pk(FIRST) + ' ' + pk(LAST), job: JOB[work.type], home, bed, seat: pk(home.seats), work, desk, lunch, lseat: pk(lunch.spots), fun, fspot: pk(fun.spots), o: rr(-.8, .8) + (night ? 12 : 0), sp: rr(2.5, 3.3), sc: rr(.9, 1.08), ph: R() * 6,
+    const a = { id: i, name: pk(FIRST) + ' ' + pk(LAST), job: JOB[work.type], home, bed, seat: pk(home.seats), work, desk, lunch, lseat: pk(lunch.spots), fun, fspot: pk(fun.spots), o: rr(-.8, .8) + (night ? 12 : 0), sp: rr(2.3, 3.4), sc: rr(.84, 1.14), wd: rr(.8, 1.3), off: rr(-.85, .85), late: ch(.12), kid: false, errand: null, espot: null, ph: R() * 6,
       x: 0, z: 0, yaw: R() * 6, pts: null, pi: 0, go: 0, trip: false, cross: false, at: null, dest: null, hunger: R() * .55, energy: rr(.35, 1), meal: 0, cookT: 0, talk: null, talkT: 0, idle: rr(3, 15), act: 'idle', doing: false };
+    if (ch(.09)) { a.kid = true; a.late = false; a.sc = rr(.52, .7); a.wd = rr(.85, 1.1); a.job = 'kid'; a.fun = near(places.park, home, .3); a.fspot = pk(a.fun.spots); }
+    else if (ch(.12)) { a.sp = rr(1.5, 2); a.job = 'retired ' + a.job; }   // older, slower walkers
+    a.vm = walkVars[i % NV]; a.vi = i / NV | 0;
     decide(a); a.at = a.gP; a.x = a.gs[0]; a.z = a.gs[1]; a.act = a.gact;
-    agents.push(a); c.setHSL(R(), .12, rr(.5, 1.6)); walkMesh.setColorAt(i, c);
+    agents.push(a); c.setHSL(R(), .08, rr(.78, 1.2)); a.vm.setColorAt(a.vi, c);
   }
 }
 const _d = new THREE.Object3D(), _v = new THREE.Vector3(), pop = { out: 0, asleep: 0 }, _bc = new THREE.Color();
@@ -923,7 +1018,7 @@ function stepAgents(t, dt) {
       if (a.trip) out++;
       a.energy = Math.max(0, a.energy - dt / (HR * 18));
     } else {
-      decide(a);
+      const was = a.act; decide(a); if (was === 'sleep' && a.gact !== 'sleep' && !a.kid) plan(a);
       if (a.gP !== a.at) { const P = a.at, pts = [P.inside, P.door, ringPt(P.bi, P.bj, P.u)]; route(P.bi, P.bj, P.u, a.gP, pts); pts.push(a.gs); a.pts = pts; a.pi = 0; a.dest = a.gP; a.trip = true; a.doing = false; a.act = a.gact; if (a.talk) { a.talk.talk = null; a.talk = null; } }
       else if (Math.abs(a.gs[0] - a.x) + Math.abs(a.gs[1] - a.z) > .12) { a.pts = [a.gs]; a.pi = 0; a.dest = a.at; a.doing = false; a.act = a.gact; }
       else {
@@ -945,9 +1040,11 @@ function stepAgents(t, dt) {
         }
       }
     }
-    const sw = moving ? Math.sin(t * 9 + a.ph) : 0, y = lie ? .8 : (a.cross ? .02 : .2) + Math.abs(sw) * .05; a.lie = lie; a.y = y;
-    if (lie) { _d.position.set(a.bed.foot[0], y, a.bed.foot[1]); _d.rotation.set(-Math.PI / 2, a.bed.yaw, 0); } else { _d.position.set(a.x, y, a.z); _d.rotation.set(0, a.yaw, sw * .04); }
-    _d.scale.setScalar(a.sc); _d.updateMatrix(); walkMesh.setMatrixAt(i, _d.matrix);
+    const sw = moving ? Math.sin(t * 9 + a.ph) : 0, sit = !lie && a.doing && !a.talk && (a.act === 'work' || a.act === 'eat' || a.act === 'idle') ? .3 : 0, y = lie ? .8 : (a.cross ? .02 : .2) + Math.abs(sw) * .05 - sit * a.sc; a.lie = lie; a.y = y;
+    // keep to one side of the footpath instead of walking single file; look about when standing around
+    const side = a.trip && a.pi > 2 && a.pi < a.pts.length - 3 ? a.off : 0, gaze = a.doing && !a.talk && (a.act === 'social' || a.act === 'shop') ? Math.sin(t * .6 + a.ph) * .5 : 0;
+    if (lie) { _d.position.set(a.bed.foot[0], y, a.bed.foot[1]); _d.rotation.set(-Math.PI / 2, a.bed.yaw, 0); } else { _d.position.set(a.x + Math.cos(a.yaw) * side, y, a.z - Math.sin(a.yaw) * side); _d.rotation.set(0, a.yaw + gaze, sw * .04); }
+    _d.scale.set(a.sc * a.wd, a.sc, a.sc * a.wd); _d.updateMatrix(); a.vm.setMatrixAt(a.vi, _d.matrix);
     // hunger meter: grows and turns red as they get hungry
     const hy = lie ? 1.5 : y + 1.95 * a.sc;
     _d.position.set(a.x, hy, a.z); _d.rotation.set(0, camYaw, 0); if (lie) _d.scale.setScalar(0); else _d.scale.set(.12 + .88 * a.hunger, 1, 1); _d.updateMatrix(); barMesh.setMatrixAt(i, _d.matrix);
@@ -955,7 +1052,7 @@ function stepAgents(t, dt) {
     const speaking = a.talk && ((t / 1.7 | 0) % 2 === (a.id < a.talk.id ? 0 : 1));
     _d.position.set(a.x, hy + .28 + Math.sin(t * 9) * .04, a.z); _d.rotation.set(0, t * 3, 0); _d.scale.setScalar(speaking ? 1 : 0); _d.updateMatrix(); sayMesh.setMatrixAt(i, _d.matrix);
   }
-  pop.out = out; pop.asleep = asleep; walkMesh.instanceMatrix.needsUpdate = barMesh.instanceMatrix.needsUpdate = sayMesh.instanceMatrix.needsUpdate = true; barMesh.instanceColor.needsUpdate = true;
+  pop.out = out; pop.asleep = asleep; for (const m of walkVars) m.instanceMatrix.needsUpdate = true; barMesh.instanceMatrix.needsUpdate = sayMesh.instanceMatrix.needsUpdate = true; barMesh.instanceColor.needsUpdate = true;
 }
 
 /* ---------- day / night ---------- */
@@ -998,7 +1095,7 @@ function blocked(a, b) {   // 0 = clear, 1 = wall, 2 = only glass in the way
 /* ---------- collectables: rare purple, only reachable from close by ---------- */
 const REACH = 45, NG = 24, gems = [];
 {
-  const stat = bulbs.filter(b => !b.par && !b.sig), nav = stat.filter(b => b.nav && b.kind !== 'Bridge lamp'), p = new THREE.Vector3();
+  const stat = bulbs.filter(b => !b.par && !b.sig), nav = stat.filter(b => b.nav && b.kind !== 'Road lamp'), p = new THREE.Vector3();
   const inside = q => occ.some(o => q.x > o[0] - 1.5 && q.x < o[3] + 1.5 && q.y > o[1] - 1.5 && q.y < o[4] + 1.5 && q.z > o[2] - 1.5 && q.z < o[5] + 1.5);
   for (let tries = 0; gems.length < NG && tries < 20000; tries++) {
     const high = gems.length % 3 === 2, src = high ? pk(stat) : pk(nav), a = rr(0, 6.283), d = rr(14, 34);
@@ -1138,11 +1235,11 @@ const info = document.getElementById('info'), ret = document.getElementById('ret
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']; let hudTxt = '';
 function hud() {
   const seen = bulbs.filter(b => b.seen).length, p = camera.position;
-  const av = clamp(Math.round((p.x - ax(0)) / (BW + AW)), 0, NB) + 1, st = clamp(Math.round((p.z - sz(0)) / (BD + SW)), 0, NB) + 1;
+  const av = clamp(Math.round((p.x - ax(0)) / (BW + AW)), 0, NBX), st = clamp(Math.round((p.z - sz(0)) / (BD + SW)), 0, NBZ);
   const hd = DIRS[((Math.round(Math.atan2(-Math.sin(yaw), Math.cos(yaw)) / (Math.PI / 4)) % 8) + 8) % 8];
   const hh = clock | 0, mm = (clock % 1) * 60 | 0, ph = clock < 5.5 ? 'night' : clock < 8 ? 'dawn' : clock < 12 ? 'morning' : clock < 17.5 ? 'day' : clock < 20 ? 'dusk' : 'night';
-  const fa = follow, head = fa ? `<b>${fa.name}</b> · ${fa.job}<br>${stat(fa)}<br>hunger ${meter(fa.hunger)} · energy ${meter(fa.energy)}<br>lives st ${fa.home.bj + 1} ave ${fa.home.bi + 1} · works st ${fa.work.bj + 1} ave ${fa.work.bi + 1}<br>click a light to leave<br>` : `<b>${cur.kind}</b><br>`;
-  const txt = head + `${hh < 10 ? '0' : ''}${hh}:${mm < 10 ? '0' : ''}${mm} ${ph} ${running ? '▶' : '❚❚ frozen'} · ${pop.out} walking · ${pop.asleep} asleep<br>st ${st} · ave ${av} · ${hd}<br><u>◆ ${got}/${gems.length}</u> · lights ${seen}/${NBU} · reach ${reachD | 0} m`;
+  const fa = follow, head = fa ? `<b>${fa.name}</b> · ${fa.job}<br>${stat(fa)}<br>hunger ${meter(fa.hunger)} · energy ${meter(fa.energy)}<br>lives ${STN[fa.home.bj]} · ${fa.kid ? 'plays' : 'works'} ${STN[fa.work.bj]}<br>click a light to leave<br>` : `<b>${cur.kind}</b><br>`;
+  const txt = head + `${hh < 10 ? '0' : ''}${hh}:${mm < 10 ? '0' : ''}${mm} ${ph} ${running ? '▶' : '❚❚ frozen'} · ${pop.out} walking · ${pop.asleep} asleep<br>${STN[st]} &amp; ${AVN[av]} · ${hd}<br><u>◆ ${got}/${gems.length}</u> · lights ${seen}/${NBU} · reach ${reachD | 0} m`;
   if (txt !== hudTxt) info.innerHTML = hudTxt = txt;
   if (got === gems.length && gems.length) { hint.textContent = `all ${got} purple lights found`; hint.style.opacity = .9; }
 }
@@ -1191,7 +1288,7 @@ function pickAgent(px, py, thr) {
   }
   return best;
 }
-const ACT = { sleep: 'sleeping', cook: 'cooking at home', eat: 'eating', work: 'at the desk', social: 'out with people', idle: 'at home' }, GO = { sleep: 'heading to bed', cook: 'going home to cook', eat: 'going to eat', work: 'walking to work', social: 'heading out', idle: 'walking home' };
+const ACT = { sleep: 'sleeping', cook: 'cooking at home', eat: 'eating', work: 'at the desk', social: 'out with people', idle: 'at home', shop: 'shopping' }, GO = { shop: 'running an errand', sleep: 'heading to bed', cook: 'going home to cook', eat: 'going to eat', work: 'walking to work', social: 'heading out', idle: 'walking home' };
 const stat = a => a.talk ? `talking with ${a.talk.name}` : a.doing ? ACT[a.act] + (a.act === 'work' ? ` · ${a.work.type}` : a.act === 'social' || (a.act === 'eat' && a.meal === 3) ? ` · ${a.at.type}` : '') : GO[a.gact] || 'walking';
 const meter = v => '▮'.repeat(Math.round(v * 8)) + '▯'.repeat(8 - Math.round(v * 8));
 const _dir = new THREE.Vector3(), _side = new THREE.Vector3(), _up = new THREE.Vector3(), _base = new THREE.Vector3();
