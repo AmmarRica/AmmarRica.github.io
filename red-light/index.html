@@ -1277,6 +1277,7 @@ function stepReach(dt) {
 const lights = []; for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xffffff, 0, 55, 2); scene.add(l); lights.push(l); }
 
 const COAST = 1; let still = COAST, flow = 0, pYaw = 0, pPitch = 0, pFov = 0;
+const FLY = 1.5625;   // flight speed multiplier over the first slow pace (two 1.25x steps)
 let running = false, cur = null, trans = null, yaw = 0, pitch = 0, fov = 68, jumps = 0, follow = null;
 let hid = null;
 function stepBulbs(t) {
@@ -1533,7 +1534,7 @@ function jump(b, instant) {
   // keep the way you were looking, unless that would put a wall right in your face
   const wallAhead = blocked(b.eye, _ft.set(b.eye.x - Math.sin(yaw) * 2.6, b.eye.y, b.eye.z - Math.cos(yaw) * 2.6)) === 1;
   if (wallAhead && Math.hypot(fx, fz) > .25) { y1 = Math.atan2(-fx, -fz); y1 = yaw + Math.atan2(Math.sin(y1 - yaw), Math.cos(y1 - yaw)); p1 = pitch * .3; }
-  trans = instant ? null : { k: 0, t: 0, ph: Math.random() * 6.283, T: clamp(.9 + dist / 6.5, 1.8, 14) / 1.25, dist, from, y0: yaw, p0: pitch, y1, p1, arc: Math.min(5, dist * .07) };   // unhurried glide, about 8 m/s (1.25x the first slow pace)
+  trans = instant ? null : { k: 0, t: 0, ph: Math.random() * 6.283, T: clamp(.9 + dist / 6.5, 1.8, 14) / FLY, dist, from, y0: yaw, p0: pitch, y1, p1, arc: Math.min(5, dist * .07) };   // about 10 m/s
   if (instant) { yaw = y1; pitch = p1; }
   hud(); if (jumps > 2) hint.style.opacity = 0;
 }
