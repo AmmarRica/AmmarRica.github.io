@@ -54,7 +54,7 @@
   #book i{width:10px;height:10px;border-radius:50%;display:inline-block;margin-left:3px;vertical-align:middle}
   #book.open{display:block}
   #fade{position:fixed;inset:0;background:#050305;transition:opacity 1.6s;pointer-events:none}
-  @media (max-width:760px){#hint{display:none}}
+  @media (max-width:760px){#hint{display:none} #orbs{left:14px;bottom:104px;transform:none} #info{max-width:calc(100vw - 28px);box-sizing:border-box}}
 </style>
 </head>
 <body data-style="crt">
@@ -83,7 +83,7 @@ import * as THREE from './lib/three.module.min.js';
 let _s = 20261129;
 const R = () => { _s |= 0; _s = _s + 0x6D2B79F5 | 0; let t = Math.imul(_s ^ _s >>> 15, 1 | _s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const rr = (a, b) => a + R() * (b - a), ri = (a, b) => Math.floor(rr(a, b + 1)), ch = p => R() < p, pk = a => a[(R() * a.length) | 0];
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v === v ? v : a;
 
 /* ---------- layout (metres) ---------- */
 /* Block plan follows Uptown Charlotte inside the I-277 loop: near-square blocks split by a service alley,
@@ -173,6 +173,7 @@ renderer.setPixelRatio(PR);
 document.body.prepend(renderer.domElement);
 const vis = document.createElement('canvas'); vis.id = 'vis'; renderer.domElement.after(vis); const vctx = vis.getContext('2d');
 const canvas = renderer.domElement;
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); const f = document.getElementById('fade'); f.style.opacity = 1; f.style.pointerEvents = 'auto'; f.style.cssText += ';display:flex;align-items:center;justify-content:center;color:#ff6a5c;text-align:center;padding:20px'; f.textContent = 'graphics reset — reloading'; setTimeout(() => location.reload(), 900); });
 const scene = new THREE.Scene();
 const SKY = 0x08050a;
 scene.background = null; renderer.setClearColor(0x000000, 0);
@@ -1598,6 +1599,7 @@ function stepCamera(dt) {
     _dir.subVectors(cur.eye, tr.from); if (_dir.lengthSq() < .01) _dir.set(-Math.sin(yaw), 0, -Math.cos(yaw)); _dir.normalize();
     const back = Math.min(5.5, tr.dist * .45) * w, up = Math.min(1.9, tr.dist * .16) * w;
     camera.position.copy(_base).addScaledVector(_dir, -back); camera.position.y += up;
+    for (let q = 0; q < 5 && blocked(_base, camera.position) === 1; q++) camera.position.lerp(_base, .35);   // never trail from inside a wall
     yaw = tr.y0 + (tr.y1 - tr.y0) * e; pitch = tr.p0 + (tr.p1 - tr.p0) * e;
     const lx = _base.x + _dir.x * 2 - camera.position.x, ly = _base.y - camera.position.y, lz = _base.z + _dir.z * 2 - camera.position.z, lw = w * w * (3 - 2 * w) * .95;
     vy = yaw + Math.atan2(Math.sin(Math.atan2(-lx, -lz) - yaw), Math.cos(Math.atan2(-lx, -lz) - yaw)) * lw; vp = pitch + (Math.atan2(ly, Math.hypot(lx, lz)) - pitch) * lw;
@@ -1606,6 +1608,7 @@ function stepCamera(dt) {
     if (k >= 1) { trans = null; glider.visible = false; }
   } else if (follow) followCam(dt); else camera.position.copy(cur.eye);
   if (!follow || trans) camera.rotation.set(vp, vy, roll);
+  if (!(camera.position.x === camera.position.x && camera.position.y === camera.position.y && camera.position.z === camera.position.z)) { camera.position.copy(cur.eye); trans = null; glider.visible = false; }
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); setScale(); }
   for (const o of skyGroup) if (o.isPoints) o.position.copy(camera.position);
 }
@@ -1707,13 +1710,14 @@ addEventListener('resize', resize); resize();
 /* ---------- input ---------- */
 let tapGem = null, glassT = 0, glassAt = [0, 0]; const ptrs = new Map(); let drag = false, downX = 0, downY = 0, pinch = 0, mouse = null, hover = null;
 const look = (dx, dy) => { const k = .0026 * fov / 68; if (follow) { fo.yaw -= dx * k * 1.5; fo.pit = clamp(fo.pit + dy * k, -.25, 1.2); return; } yaw += dx * k; pitch = clamp(pitch + dy * k, -1.55, 1.55); };
-canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); if (ptrs.size === 1) { drag = false; downX = e.clientX; downY = e.clientY; } else { drag = true; const p = [...ptrs.values()]; pinch = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]); } });
+canvas.addEventListener('pointerdown', e => { if (e.isPrimary) ptrs.clear();   // drop any touch that never got its pointerup
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {} ptrs.set(e.pointerId, [e.clientX, e.clientY]); if (ptrs.size === 1) { drag = false; downX = e.clientX; downY = e.clientY; } else { drag = true; const p = [...ptrs.values()]; pinch = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]); } });
 canvas.addEventListener('pointermove', e => {
   mouse = e.pointerType === 'mouse' ? [e.clientX, e.clientY] : null;
   const p = ptrs.get(e.pointerId); if (!p) return;
   const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
   if (ptrs.size === 1) { if (!drag && Math.hypot(e.clientX - downX, e.clientY - downY) > 6) drag = true; if (drag) look(dx, dy); }
-  else if (ptrs.size === 2) { const q = [...ptrs.values()], d = Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]); if (pinch) fov = clamp(fov * pinch / d, 16, 95); pinch = d; }
+  else if (ptrs.size === 2) { const q = [...ptrs.values()], d = Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]); if (pinch > 1 && d > 1) fov = clamp(fov * pinch / d, 16, 95); pinch = d; }
 });
 const up = e => { if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); if (!drag && e.type === 'pointerup' && !trans) { const m = e.pointerType === 'mouse', gh = pickGem(e.clientX, e.clientY, m ? 34 : 52); if (gh) { tapGem = gh; collect(gh); } else { const h = pick(e.clientX, e.clientY, m ? 30 : 48), ah = pickAgent(e.clientX, e.clientY, m ? 22 : 36); if (ah && (!h || (h.glass && !FX.ghost) || ah.d <= h.d + 6)) startFollow(ah.a); else if (h && (!h.glass || FX.ghost > 0)) { if (h.glass) FX.ghost--; jump(h.b); } else if (h) { glassT = 1.8; glassAt = [h.sx, h.sy]; } else { const kc = pickCar(e.clientX, e.clientY, m ? 34 : 48); if (kc && kc.car.owner) startFollow(kc.car.owner); } } } if (!ptrs.size) drag = false; };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
@@ -1734,6 +1738,7 @@ yaw = Math.atan2(startB.pos.x + 60, startB.pos.z - 40); pitch = -.42;
 /* ---------- loop ---------- */
 let last = performance.now(), T = 0, demo = false, demoT = 0;
 function tick(now) {
+  if (!(fov > 10 && fov < 120)) fov = 68; if (yaw !== yaw) yaw = 0; if (pitch !== pitch) pitch = 0;   // self-heal if any input ever produced a bad value
   const rdt = Math.min(.5, (now - last) / 1000), dt = Math.min(.05, rdt); last = now;
   const ks = 1.4 * dt * fov / 68;
   if (keys.has('ArrowLeft') || keys.has('KeyA')) yaw += ks; if (keys.has('ArrowRight') || keys.has('KeyD')) yaw -= ks;
