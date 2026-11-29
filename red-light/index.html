@@ -21,6 +21,7 @@
     font:var(--fs)/1.5 var(--font);letter-spacing:var(--ls);font-weight:700;
     touch-action:none;user-select:none;-webkit-user-select:none;text-transform:uppercase}
   canvas{display:block;cursor:grab}
+  #vis{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;cursor:default}
   canvas.hot{cursor:pointer}
   .hud{position:fixed;pointer-events:none;text-shadow:var(--glow);background:var(--chip);padding:var(--pad);border-radius:var(--rad)}
   body:not([data-style=crt]) .hud{border:var(--bd)}
@@ -160,6 +161,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'hi
 const PR = Math.min(devicePixelRatio || 1, 2);
 renderer.setPixelRatio(PR);
 document.body.prepend(renderer.domElement);
+const vis = document.createElement('canvas'); vis.id = 'vis'; renderer.domElement.after(vis); const vctx = vis.getContext('2d');
 const canvas = renderer.domElement;
 const scene = new THREE.Scene();
 const SKY = 0x08050a;
@@ -1214,12 +1216,18 @@ function setBall(b) { _m.makeScale(b.r, b.r, b.r).setPosition(b.pos); ballMesh.s
 bulbs.forEach(setBall);
 const KINDS = [...new Set(bulbs.map(b => b.kind))];
 /* you can only fly to the REACHN nearest lit bulbs: the count sets the distance */
-const REACHN = 90, _rd = new Float32Array(NBU); let reachT = 0, reachD = 0;
+const REACHN = 90, _rd = new Float32Array(NBU), reachList = []; let reachT = 0, reachD = 0;
 function stepReach(dt) {
   if ((reachT -= dt) > 0) return; reachT = .2; const p = trans ? cur.eye : camera.position; let n = 0;
   for (let i = 0; i < NBU; i++) { const b = bulbs[i]; b.d2 = b.pos.distanceToSquared(p); if (b !== cur && (b.lit > .1 || b.blink)) _rd[n++] = b.d2; }
   const arr = _rd.subarray(0, n); arr.sort(); const N = FX.reach > 0 ? REACHN * 3 : REACHN, lim = n > N ? arr[N - 1] : 1e12; reachD = Math.sqrt(Math.min(lim, 1e8));
-  for (let i = 0; i < NBU; i++) { const b = bulbs[i]; b.reach = b.d2 <= lim; gRc[i] = b.reach ? 1 : 0; }
+  reachList.length = 0; let far = 0;
+  for (let i = 0; i < NBU; i++) {
+    const b = bulbs[i]; let ok = b.d2 <= lim && b !== cur;
+    if (ok) { const los = blocked(p, b.pos); ok = los === 0 || (los === 2 && FX.ghost > 0); }   // only lights with a clear line from here
+    b.reach = ok; gRc[i] = ok ? 1 : 0; if (ok) { reachList.push(b); if (b.d2 > far) far = b.d2; }
+  }
+  reachD = Math.sqrt(far);
   glowGeo.attributes.rc.needsUpdate = true;
 }
 const lights = []; for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xffffff, 0, 55, 2); scene.add(l); lights.push(l); }
@@ -1414,6 +1422,24 @@ function addOrb(b) {
 bookEl.innerHTML = Object.entries(SPELLS).map(([k, v]) => `${v[0]} · ${v[1]} ${[...k].map(c => `<i style="background:${ECOL[c]}"></i>`).join('')}`).join('<br>') + '<br>red · green · blue/cool white · warm/amber';
 document.getElementById('spells').onclick = () => bookEl.classList.toggle('open');
 
+/* ---------- targeting overlay: a box on every light you can fly to, its colour letter, and a lead line from the centre ---------- */
+function drawVision() {
+  const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2; vctx.setTransform(PR, 0, 0, PR, 0, 0); vctx.clearRect(0, 0, W, H);
+  if (trans || follow) return;
+  const ink = styleI >= 3 ? '0,0,0' : '255,255,255'; vctx.font = '700 10px ui-monospace, Menlo, Consolas, monospace'; vctx.textAlign = 'right'; vctx.textBaseline = 'top';
+  vctx.strokeStyle = `rgba(${ink},.85)`; vctx.lineWidth = 1; vctx.beginPath(); vctx.moveTo(cx - 9, cy); vctx.lineTo(cx - 3, cy); vctx.moveTo(cx + 3, cy); vctx.lineTo(cx + 9, cy); vctx.moveTo(cx, cy - 9); vctx.lineTo(cx, cy - 3); vctx.moveTo(cx, cy + 3); vctx.lineTo(cx, cy + 9); vctx.stroke();
+  for (const b of reachList) {
+    if (b.lit < .1 && !b.blink) continue; _v.copy(b.pos).project(camera); if (_v.z > 1 || _v.z < -1) continue;
+    const sx = (_v.x + 1) * W / 2, sy = (1 - _v.y) * H / 2; if (sx < -20 || sx > W + 20 || sy < -20 || sy > H + 20) continue;
+    const hot = hover && hover.b === b, sz = clamp(640 / Math.sqrt(b.d2 + 1), 10, 30) + (hot ? 6 : 0), h = sz / 2, x0 = sx - h, y0 = sy - h, x1 = sx + h, y1 = sy + h;
+    // lead line stops at the corner nearest the centre, so it never crosses the box
+    const kx = cx < sx ? x0 : x1, ky = cy < sy ? y0 : y1, dx = kx - cx, dy = ky - cy, dl = Math.hypot(dx, dy);
+    if (dl > 16) { vctx.strokeStyle = `rgba(${ink},${hot ? .95 : .28})`; vctx.lineWidth = hot ? 1.5 : 1; vctx.beginPath(); vctx.moveTo(cx + dx / dl * 14, cy + dy / dl * 14); vctx.lineTo(kx, ky); vctx.stroke(); }
+    vctx.strokeStyle = `rgba(${ink},${hot ? 1 : .8})`; vctx.lineWidth = hot ? 2 : 1; vctx.strokeRect(x0, y0, sz, sz);
+    vctx.fillStyle = `rgba(${ink},${hot ? 1 : .85})`; vctx.fillText(ELEM[b.c] || '·', x1, y1 + 2);
+  }
+}
+
 /* ---------- camera / jumping ---------- */
 const info = document.getElementById('info'), ret = document.getElementById('ret'), retL = ret.firstElementChild, hint = document.getElementById('hint');
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']; let hudTxt = '';
@@ -1423,7 +1449,7 @@ function hud() {
   const hd = DIRS[((Math.round(Math.atan2(-Math.sin(yaw), Math.cos(yaw)) / (Math.PI / 4)) % 8) + 8) % 8];
   const hh = clock | 0, mm = (clock % 1) * 60 | 0, ph = clock < 5.5 ? 'night' : clock < 8 ? 'dawn' : clock < 12 ? 'morning' : clock < 17.5 ? 'day' : clock < 20 ? 'dusk' : 'night';
   const fa = follow, head = fa ? `<b>${fa.name}</b> · ${fa.job}<br>${stat(fa)}<br>hunger ${meter(fa.hunger)} · energy ${meter(fa.energy)}<br>lives ${STN[fa.home.bj]} · ${fa.kid ? 'plays' : 'works'} ${STN[fa.work.bj]}<br>click a light to leave<br>` : `<b>${cur.kind}</b><br>`;
-  const txt = head + `${hh < 10 ? '0' : ''}${hh}:${mm < 10 ? '0' : ''}${mm} ${ph} ${running ? '▶' : '❚❚ frozen'} · ${pop.out} walking · ${pop.asleep} asleep<br>${STN[st]} &amp; ${AVN[av]} · ${hd}<br><u>◆ ${got}/${gems.length}</u> · lights ${seen}/${NBU} · reach ${reachD | 0} m`;
+  const txt = head + `${hh < 10 ? '0' : ''}${hh}:${mm < 10 ? '0' : ''}${mm} ${ph} ${running ? '▶' : '❚❚ frozen'} · ${pop.out} walking · ${pop.asleep} asleep<br>${STN[st]} &amp; ${AVN[av]} · ${hd}<br><u>◆ ${got}/${gems.length}</u> · lights ${seen}/${NBU} · ${reachList.length} in sight · ${reachD | 0} m`;
   if (txt !== hudTxt) info.innerHTML = hudTxt = txt;
   if (got === gems.length && gems.length) { hint.textContent = `all ${got} purple lights found`; hint.style.opacity = .9; }
 }
@@ -1570,7 +1596,7 @@ const postMat = new THREE.ShaderMaterial({
 const postScene = new THREE.Scene(), postCam = new THREE.Camera(); postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat)); postScene.children[0].frustumCulled = false;
 { let k = 0; try { k = Math.max(0, STYLES.findIndex(S => S.id === localStorage.getItem('rl-style'))); } catch (e) {} setStyle(k); document.getElementById('style').onclick = () => setStyle(styleI + 1); }
 function setScale() { glowMat.uniforms.uScale.value = innerHeight * PR / (2 * Math.tan(fov * Math.PI / 360)); const m = Math.min(innerWidth, innerHeight); glowMat.uniforms.uAsp.value.set(innerWidth / m, innerHeight / m); }
-function resize() { renderer.setSize(innerWidth, innerHeight); rt.setSize(innerWidth * PR | 0, innerHeight * PR | 0); postMat.uniforms.res.value.set(innerWidth * PR, innerHeight * PR); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); setScale(); }
+function resize() { vis.width = innerWidth * PR | 0; vis.height = innerHeight * PR | 0; renderer.setSize(innerWidth, innerHeight); rt.setSize(innerWidth * PR | 0, innerHeight * PR | 0); postMat.uniforms.res.value.set(innerWidth * PR, innerHeight * PR); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); setScale(); }
 addEventListener('resize', resize); resize();
 
 /* ---------- input ---------- */
@@ -1634,6 +1660,7 @@ function tick(now) {
   hud();
   postMat.uniforms.time.value = now / 1000 % 1000;
   renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+  drawVision();
   requestAnimationFrame(tick);
 }
 stepTraffic(0, 0);   // place the traffic once; after that it only moves with you
