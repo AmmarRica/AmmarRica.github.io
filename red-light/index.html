@@ -269,13 +269,32 @@ function bulb(kind, p, e, o) {
 const pool = (x, y, z, r, k = 1, c = 'r') => { const q = COL[c].rgb; PL.flat(x, y, z, r * 2, r * 2, [q[0] * 255 * k | 0, q[1] * 255 * k | 0, q[2] * 255 * k | 0], [0, 0, 1, 1]); };
 
 /* ---------- people / animals ---------- */
-const SKIN = [0xd9b08c, 0xc09070, 0xa07250, 0x80583a, 0x5e3e28, 0x3a2416], CLOTH = [0x2a2c33, 0x3b3f4a, 0x51463c, 0x232323, 0x5a5a5e, 0x37423a, 0x4a3a44, 0x6a6a66, 0x2f3a4c], HAIR = [0x0c0a09, 0x1e1712, 0x33302c, 0x3a2a1c];
+const SKIN = [0xd9b08c, 0xc09070, 0xa07250, 0x80583a, 0x5e3e28, 0x3a2416], CLOTH = [0x2a2c33, 0x3b3f4a, 0x51463c, 0x232323, 0x5a5a5e, 0x37423a, 0x4a3a44, 0x6a6a66, 0x2f3a4c], HAIR = [0x0c0a09, 0x1e1712, 0x33302c, 0x3a2a1c, 0x8a7038, 0x6a2e1a, 0x8a8a88, 0xc8c4bc];
+/* face on the front of a head whose box starts at height y: eyes with pupils, brows, nose, mouth */
+function face(g, skin, hair, y = 1.46) {
+  for (const sx of [-.055, .055]) { g.box(sx, y + .125, .112, .052, .042, .012, 0xd6d6ce); g.box(sx + .006, y + .13, .12, .024, .03, .01, 0x080808); g.box(sx, y + .182, .114, .062, .014, .014, hair); }
+  g.box(0, y + .075, .124, .032, .052, .03, skin); g.box(0, y + .04, .113, .084, .016, .012, 0x3a1612);
+}
+/* ten ways to finish a head: hair styles and hats */
+function headgear(g, style, hair, cloth, pat, y = 1.46) {
+  const T = y + .25;
+  if (style === 0) { g.box(0, T - .03, -.01, .24, .09, .25, hair); g.box(0, y + .08, -.115, .23, .16, .03, hair); }                       // short
+  else if (style === 1) { g.box(0, T - .03, -.01, .25, .09, .26, hair); g.box(0, y - .16, -.125, .25, .4, .05, hair); g.box(-.122, y - .02, -.02, .03, .24, .2, hair); g.box(.122, y - .02, -.02, .03, .24, .2, hair); }   // long
+  else if (style === 2) { g.box(0, T - .03, -.01, .24, .08, .25, hair); g.box(0, T + .03, -.09, .13, .12, .13, hair); }                      // bun
+  else if (style === 3) { g.box(0, T - .08, -.02, .34, .22, .34, hair); }                                                                    // afro
+  else if (style === 4) { if (R() < .6) g.box(0, y - .01, .09, .2, .09, .07, hair); }                                                       // bald, often bearded
+  else if (style === 5) { g.tex = pat; g.box(0, T - .04, 0, .25, .1, .26, cloth); g.tex = 0; g.box(0, T - .04, .19, .22, .025, .15, cloth); g.box(0, y + .08, -.115, .23, .12, .03, hair); }   // cap
+  else if (style === 6) { g.tex = pat; g.box(0, T - .09, 0, .26, .18, .27, cloth); g.tex = 0; g.box(0, T + .08, 0, .06, .06, .06, cloth); }      // beanie
+  else if (style === 7) { g.box(0, T - .02, 0, .46, .025, .46, cloth); g.box(0, T, 0, .25, .12, .25, cloth); g.box(0, T, 0, .26, .03, .26, 0x151515); }   // brimmed hat
+  else if (style === 8) { g.tex = pat; g.box(0, y - .02, -.03, .3, .32, .28, cloth); g.tex = 0; }                                             // hood
+  else { g.box(0, T - .03, -.01, .24, .09, .25, hair); g.box(0, y + .02, -.16, .07, .2, .07, hair); }                                        // ponytail
+}
 function humanInto(g, skin) {
   const sh = pk(CLOTH), pa = pk(CLOTH), sk = skin || pk(SKIN);
   g.box(-.1, 0, 0, .15, .82, .17, pa); g.box(.1, 0, 0, .15, .82, .17, pa);
   g.box(0, .82, 0, .42, .62, .24, sh);
   g.box(-.27, .84, 0, .11, .58, .13, sh); g.box(.27, .84, 0, .11, .58, .13, sh);
-  g.box(0, 1.46, 0, .22, .25, .22, sk);
+  g.box(0, 1.46, 0, .22, .25, .22, sk); face(g, sk, pk(HAIR));
   const k = R();
   if (k < .55) g.box(0, 1.68, -.01, .24, .08, .25, pk(HAIR));
   else if (k < .75) { g.box(0, 1.68, 0, .26, .1, .26, pk(CLOTH)); g.box(0, 1.68, .16, .22, .03, .14, 0x151515); }
@@ -581,7 +600,14 @@ function furniture(bx, bz, skipProps) {
 }
 
 /* ---------- kerbside: meters, accessible bays, loading zones, food trucks, vending machines ---------- */
-function parkCar(x, z, ry, y = 0, lite = false) { const t = lite ? 'lite' : carType(); if (t === 'bus' || t === 'truck') return; F.at(x, y, z, ry); carInto(F, t, carCol(lite ? 'sedan' : t)); F.at(); }
+const parked = [];
+function parkCar(x, z, ry, y = 0, lite = false) {
+  const t = lite ? 'lite' : carType(); if (t === 'bus' || t === 'truck') return;
+  const k = lite ? .55 : 1, al = rr(-.6, .6) * k, la = (ch(.12) ? rr(-.45, .45) : rr(-.2, .2)) * k, cs = Math.cos(ry), sn = Math.sin(ry);   // forward/back in the bay, near or far from the kerb
+  x += sn * al + cs * la; z += cs * al - sn * la; ry += (ch(.14) ? rr(-.2, .2) : rr(-.045, .045)) + ((lite || y > 0) && ch(.3) ? Math.PI : 0);   // crooked, or backed in
+  const col = carCol(lite ? 'sedan' : t); F.at(x, y, z, ry); carInto(F, t, col); F.at();
+  if (!lite && y === 0) parked.push({ x, z, type: t, owner: null });
+}
 function accessMark(x, y, z, alongX) {   // blue bay with a white seated figure
   const L = 5.2, Wd = 2.1; MK.flat(x, y, z, alongX ? L : Wd, alongX ? Wd : L, 0x1d47a0);
   MK.flat(x, y + .004, z + .25, .5, .5, 0xdadada); MK.flat(x, y + .004, z - .25, .28, .28, 0xdadada); MK.flat(x + .3, y + .004, z + .45, .5, .16, 0xdadada);
@@ -1005,17 +1031,19 @@ function route(bi, bj, u, P, out) {
 }
 const HR = DAY / 24;   // real seconds per city hour
 /* ten body models (six skin tones, different clothes, hair and hats); each person also gets their own height and build */
-const NV = 10, walkMat = patMat(new THREE.MeshLambertMaterial({ vertexColors: true })), walkVars = [], PARTS = ['body', 'lL', 'lR', 'aL', 'aR'];
-function humanParts(skin, pat) {
-  const sh = pk(CLOTH), pa = pk(CLOTH), mk = () => new Geo(false, 96), P = { body: mk(), lL: mk(), lR: mk(), aL: mk(), aR: mk() }, b = P.body, k = R();
+const NV = 16, walkMat = patMat(new THREE.MeshLambertMaterial({ vertexColors: true })), walkVars = [], PARTS = ['body', 'lL', 'lR', 'aL', 'aR'];
+function humanParts(skin, pat, style) {
+  const sh = pk(CLOTH), pa = pk(CLOTH), hair = pk(HAIR), mk = () => new Geo(false, 160), P = { body: mk(), lL: mk(), lR: mk(), aL: mk(), aR: mk() }, b = P.body;
   b.tex = pat; b.box(0, .82, 0, .42, .62, .24, sh); b.tex = 0; b.box(0, 1.46, 0, .22, .25, .22, skin); b.box(0, 1.42, 0, .1, .06, .1, skin);
-  if (k < .5) b.box(0, 1.68, -.01, .24, .08, .25, pk(HAIR)); else if (k < .7) { b.box(0, 1.68, 0, .26, .1, .26, pk(CLOTH)); b.box(0, 1.68, .16, .22, .03, .14, 0x151515); } else if (k < .82) { b.tex = pat; b.box(0, 1.66, 0, .3, .16, .3, sh); b.tex = 0; } else { b.box(0, 1.62, -.06, .26, .14, .2, pk(HAIR)); b.box(0, 1.3, -.13, .22, .34, .06, pk(HAIR)); }
+  b.box(-.115, 1.55, 0, .02, .07, .05, skin); b.box(.115, 1.55, 0, .02, .07, .05, skin);            // ears
+  face(b, skin, hair); headgear(b, style, hair, pk(CLOTH), pat);
+  if (ch(.22)) { b.box(0, 1.585, .118, .2, .014, .012, 0x101010); b.box(-.055, 1.565, .119, .07, .05, .008, 0x1c2a36); b.box(.055, 1.565, .119, .07, .05, .008, 0x1c2a36); }   // glasses
   if (ch(.3)) { b.tex = (pat + 3) % 8; b.box(0, .9, -.2, .3, .42, .14, pk(CLOTH)); b.tex = 0; }
   for (const L of [P.lL, P.lR]) { L.tex = (pat + 2) % 8; L.box(0, -.76, 0, .15, .76, .17, pa); L.tex = 0; L.box(0, -.82, .04, .16, .08, .26, 0x121212); }
   for (const A of [P.aL, P.aR]) { A.tex = pat; A.box(0, -.46, 0, .11, .46, .13, sh); A.tex = 0; A.box(0, -.58, 0, .1, .12, .12, skin); }
   return P;
 }
-for (let v = 0; v < NV; v++) { const P = humanParts(SKIN[v % SKIN.length], [1, 6, 0, 3, 2, 5, 0, 7, 4, 1][v]), V = {}; for (const n of PARTS) { const m = new THREE.InstancedMesh(P[n].mesh(flatMat).geometry, walkMat, Math.ceil(AN / NV)); m.frustumCulled = false; scene.add(m); V[n] = m; } walkVars.push(V); }
+for (let v = 0; v < NV; v++) { const P = humanParts(SKIN[v * 5 % SKIN.length], (v * 3 + 1) % 8, v % 10), V = {}; for (const n of PARTS) { const m = new THREE.InstancedMesh(P[n].mesh(flatMat).geometry, walkMat, Math.ceil(AN / NV)); m.frustumCulled = false; scene.add(m); V[n] = m; } walkVars.push(V); }
 const _m2 = new THREE.Matrix4(), _m3 = new THREE.Matrix4();
 function limb(mesh, i, M, px, py, ang) { _m2.makeRotationX(ang).setPosition(px, py, 0); mesh.setMatrixAt(i, _m3.multiplyMatrices(M, _m2)); }
 const EVE = ['bar', 'club', 'diner', 'park', 'park', 'market', 'library'];
@@ -1062,6 +1090,7 @@ function decide(a) {
     if (ch(.09)) { a.kid = true; a.late = false; a.sc = rr(.52, .7); a.wd = rr(.85, 1.1); a.job = 'kid'; a.fun = near(places.park, home, .3); a.fspot = pk(a.fun.spots); }
     else if (ch(.12)) { a.sp = rr(1.5, 2); a.job = 'retired ' + a.job; }   // older, slower walkers
     a.vm = walkVars[i % NV]; a.vi = i / NV | 0;
+    if (!a.kid && ch(.62)) { let best = null, bd = 150 * 150; for (const c of parked) { if (c.owner) continue; const d = (c.x - home.door[0]) ** 2 + (c.z - home.door[1]) ** 2; if (d < bd) { bd = d; best = c; } } if (best) { best.owner = a; a.car = best; } }
     decide(a); a.at = a.gP; a.x = a.gs[0]; a.z = a.gs[1]; a.act = a.gact;
     agents.push(a); c.setHSL(R(), .08, rr(.78, 1.2)); for (const n of PARTS) a.vm[n].setColorAt(a.vi, c);
   }
@@ -1448,7 +1477,7 @@ function hud() {
   const av = clamp(Math.round((p.x - ax(0)) / (BW + AW)), 0, NBX), st = clamp(Math.round((p.z - sz(0)) / (BD + SW)), 0, NBZ);
   const hd = DIRS[((Math.round(Math.atan2(-Math.sin(yaw), Math.cos(yaw)) / (Math.PI / 4)) % 8) + 8) % 8];
   const hh = clock | 0, mm = (clock % 1) * 60 | 0, ph = clock < 5.5 ? 'night' : clock < 8 ? 'dawn' : clock < 12 ? 'morning' : clock < 17.5 ? 'day' : clock < 20 ? 'dusk' : 'night';
-  const fa = follow, head = fa ? `<b>${fa.name}</b> · ${fa.job}<br>${stat(fa)}<br>hunger ${meter(fa.hunger)} · energy ${meter(fa.energy)}<br>lives ${STN[fa.home.bj]} · ${fa.kid ? 'plays' : 'works'} ${STN[fa.work.bj]}<br>click a light to leave<br>` : `<b>${cur.kind}</b><br>`;
+  const fa = follow, head = fa ? `<b>${fa.name}</b> · ${fa.job}<br>${stat(fa)}<br>hunger ${meter(fa.hunger)} · energy ${meter(fa.energy)}<br>lives ${STN[fa.home.bj]} · ${fa.kid ? 'plays' : 'works'} ${STN[fa.work.bj]}<br>${fa.car ? `car: ${fa.car.type} parked on ${STN[clamp(Math.round((fa.car.z - sz(0)) / (BD + SW)), 0, NBZ)]}<br>` : ''}click a light to leave<br>` : `<b>${cur.kind}</b><br>`;
   const txt = head + `${hh < 10 ? '0' : ''}${hh}:${mm < 10 ? '0' : ''}${mm} ${ph} ${running ? '▶' : '❚❚ frozen'} · ${pop.out} walking · ${pop.asleep} asleep<br>${STN[st]} &amp; ${AVN[av]} · ${hd}<br><u>◆ ${got}/${gems.length}</u> · lights ${seen}/${NBU} · ${reachList.length} in sight · ${reachD | 0} m`;
   if (txt !== hudTxt) info.innerHTML = hudTxt = txt;
   if (got === gems.length && gems.length) { hint.textContent = `all ${got} purple lights found`; hint.style.opacity = .9; }
@@ -1495,6 +1524,16 @@ function pickAgent(px, py, thr) {
     const sx = (_v.x + 1) * W / 2, sy = (1 - _v.y) * H / 2, d = Math.hypot(sx - px, sy - py);
     if (d > Math.max(thr, 500 / dist) || (best && best.d < d) || blocked(cp, _ft) === 1) continue;
     best = { a, d, dist, sx, sy };
+  }
+  return best;
+}
+function pickCar(px, py, thr) {
+  const W = innerWidth, H = innerHeight, cp = camera.position; let best = null;
+  for (const c of parked) {
+    const d2 = (c.x - cp.x) ** 2 + (c.z - cp.z) ** 2; if (d2 > 4900) continue; _ft.set(c.x, .9, c.z); _v.copy(_ft).project(camera); if (_v.z > 1 || _v.z < -1) continue;
+    const sx = (_v.x + 1) * W / 2, sy = (1 - _v.y) * H / 2, d = Math.hypot(sx - px, sy - py);
+    if (d > Math.max(thr, 900 / Math.sqrt(d2 + 1)) || (best && best.d < d) || blocked(cp, _ft) === 1) continue;
+    best = { car: c, d, sx, sy };
   }
   return best;
 }
@@ -1610,7 +1649,7 @@ canvas.addEventListener('pointermove', e => {
   if (ptrs.size === 1) { if (!drag && Math.hypot(e.clientX - downX, e.clientY - downY) > 6) drag = true; if (drag) look(dx, dy); }
   else if (ptrs.size === 2) { const q = [...ptrs.values()], d = Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]); if (pinch) fov = clamp(fov * pinch / d, 16, 95); pinch = d; }
 });
-const up = e => { if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); if (!drag && e.type === 'pointerup' && !trans) { const m = e.pointerType === 'mouse', gh = pickGem(e.clientX, e.clientY, m ? 34 : 52); if (gh) { tapGem = gh; collect(gh); } else { const h = pick(e.clientX, e.clientY, m ? 30 : 48), ah = pickAgent(e.clientX, e.clientY, m ? 22 : 36); if (ah && (!h || (h.glass && !FX.ghost) || ah.d <= h.d + 6)) startFollow(ah.a); else if (h && (!h.glass || FX.ghost > 0)) { if (h.glass) FX.ghost--; jump(h.b); } else if (h) { glassT = 1.8; glassAt = [h.sx, h.sy]; } } } if (!ptrs.size) drag = false; };
+const up = e => { if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); if (!drag && e.type === 'pointerup' && !trans) { const m = e.pointerType === 'mouse', gh = pickGem(e.clientX, e.clientY, m ? 34 : 52); if (gh) { tapGem = gh; collect(gh); } else { const h = pick(e.clientX, e.clientY, m ? 30 : 48), ah = pickAgent(e.clientX, e.clientY, m ? 22 : 36); if (ah && (!h || (h.glass && !FX.ghost) || ah.d <= h.d + 6)) startFollow(ah.a); else if (h && (!h.glass || FX.ghost > 0)) { if (h.glass) FX.ghost--; jump(h.b); } else if (h) { glassT = 1.8; glassAt = [h.sx, h.sy]; } else { const kc = pickCar(e.clientX, e.clientY, m ? 34 : 48); if (kc && kc.car.owner) startFollow(kc.car.owner); } } } if (!ptrs.size) drag = false; };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('pointerleave', () => { mouse = null; });
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey) fov = clamp(fov * Math.exp(e.deltaY * .01), 16, 95); else if (e.shiftKey && !e.deltaX) look(-e.deltaY * .6, 0); else look(-e.deltaX * .6, -e.deltaY * .6); }, { passive: false });
@@ -1644,7 +1683,8 @@ function tick(now) {
   const gh = (mouse && !drag && !trans) ? pickGem(mouse[0], mouse[1], 34) : null;
   hover = gh || ((mouse && !drag && !trans) ? pick(mouse[0], mouse[1], 30) : null);
   { const ah = (mouse && !drag && !trans && !gh) ? pickAgent(mouse[0], mouse[1], 22) : null; if (ah && (!hover || hover.glass || ah.d <= hover.d + 6)) hover = ah; }
-  if (hover) { ret.style.display = 'block'; ret.style.left = hover.sx + 'px'; ret.style.top = hover.sy + 'px'; ret.classList.toggle('gem', !!gh); retL.textContent = hover.a ? `${hover.a.name} · ${stat(hover.a)} · follow` : gh ? (gh.dist > REACH ? `too far · ${gh.dist | 0} m · get within ${REACH}` : `grab · ${gh.dist | 0} m`) : hover.glass && !FX.ghost ? `${hover.b.kind} · behind glass · use the door` : hover.b.kind; }
+  if (!hover && mouse && !drag && !trans) hover = pickCar(mouse[0], mouse[1], 34);
+  if (hover) { ret.style.display = 'block'; ret.style.left = hover.sx + 'px'; ret.style.top = hover.sy + 'px'; ret.classList.toggle('gem', !!gh); retL.textContent = hover.car ? (hover.car.owner ? `${hover.car.owner.name}'s ${hover.car.type} · follow owner` : `${hover.car.type} · no owner`) : hover.a ? `${hover.a.name} · ${stat(hover.a)} · follow` : gh ? (gh.dist > REACH ? `too far · ${gh.dist | 0} m · get within ${REACH}` : `grab · ${gh.dist | 0} m`) : hover.glass && !FX.ghost ? `${hover.b.kind} · behind glass · use the door` : hover.b.kind; }
   else if (glassT > 0) { glassT -= dt; ret.style.display = 'block'; ret.classList.remove('gem'); ret.style.left = glassAt[0] + 'px'; ret.style.top = glassAt[1] + 'px'; retL.textContent = 'glass · use the door'; }
   else ret.style.display = 'none';
   canvas.classList.toggle('hot', !!hover);
@@ -1671,7 +1711,7 @@ requestAnimationFrame(() => { document.getElementById('fade').style.opacity = 0;
 window.__redlight = {
   setDemo(v) { demo = !!v; demoT = 0; }, startDemo() { this.setDemo(true); }, stopDemo() { this.setDemo(false); },
   state: () => ({ score: jumps, mode: cur.kind, bulbs: NBU, kinds: KINDS.length, seen: bulbs.filter(b => b.seen).length, gems: gems.length, got }),
-  bulbs, gems, agents, places, pop, flocks, flags, crumbs, fx: FX, orbs, addOrb, spells: SPELLS, casts: () => casts, settle: n => { for (let k = 0; k < n; k++) stepCamera(.05); }, style: setStyle, follow: i => startFollow(agents[i]), following: () => follow && follow.id, stat, jump, pick, pickGem, collect, hop, camera, blocked, sim: (n, dt) => { for (let k = 0; k < n; k++) { T += dt; stepTraffic(T, dt); clock = (clock + dt * 24 / DAY) % 24; stepAgents(T, dt); } return clock; }, time: (h, ts) => { if (h != null) clock = h; if (ts) timeScale = ts; return clock; }, look: (y, p, f) => { yaw = y; pitch = p; if (f) fov = f; }
+  bulbs, gems, agents, places, pop, flocks, flags, crumbs, parked, fx: FX, orbs, addOrb, spells: SPELLS, casts: () => casts, settle: n => { for (let k = 0; k < n; k++) stepCamera(.05); }, style: setStyle, follow: i => startFollow(agents[i]), following: () => follow && follow.id, stat, jump, pick, pickGem, collect, hop, camera, blocked, sim: (n, dt) => { for (let k = 0; k < n; k++) { T += dt; stepTraffic(T, dt); clock = (clock + dt * 24 / DAY) % 24; stepAgents(T, dt); } return clock; }, time: (h, ts) => { if (h != null) clock = h; if (ts) timeScale = ts; return clock; }, look: (y, p, f) => { yaw = y; pitch = p; if (f) fov = f; }
 };
 </script>
 </body>
