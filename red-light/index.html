@@ -285,7 +285,10 @@ function carInto(g, type, col) {
     const [ox, oy, oz, cs, sn, sc] = [g.ox, g.oy, g.oz, g.cs, g.sn, g.sc]; g.at(0, .22, .14, Math.PI, .95); humanInto(g); g.ox = ox; g.oy = oy; g.oz = oz; g.cs = cs; g.sn = sn; g.sc = sc;
     g.box(0, .78, .5, .06, .06, .06, LENS); tails.push([0, .81, .56]);
   }
-  return { len, tails };
+  const HEADS = { sedan: [.62, .65, -2.25], taxi: [.62, .65, -2.25], police: [.62, .65, -2.25], suv: [.68, .8, -2.45], van: [.8, .8, -2.73], truck: [.85, .9, -4.33], bus: [1, .8, -5.54] }, hd = HEADS[type];
+  const heads = hd ? [[-hd[0], hd[1], hd[2]], [hd[0], hd[1], hd[2]]] : [[0, 1.0, -.52]];
+  if (hd && type !== 'sedan' && type !== 'taxi' && type !== 'police' && type !== 'suv') for (const h of heads) g.box(h[0], h[1] - .08, h[2] + .04, .32, .16, .05, 0x34373b);
+  return { len, tails, heads };
 }
 const carType = () => { const k = R(); return k < .42 ? 'sedan' : k < .6 ? 'taxi' : k < .8 ? 'suv' : k < .9 ? 'van' : k < .96 ? 'truck' : 'bus'; };
 const carCol = t => t === 'police' ? 0x14161a : t === 'taxi' ? 0x77682a : t === 'bus' ? pk([0x3a4048, 0x55585c]) : pk(CARCOL);
@@ -761,6 +764,7 @@ water.rotation.x = -Math.PI / 2; water.position.y = -4.5; scene.add(water);
 /* ---------- traffic ---------- */
 const lanes = [], vehicles = [];
 const tailPoolGeo = new THREE.PlaneGeometry(7, 7).rotateX(-Math.PI / 2);
+const headPoolGeo = new THREE.PlaneGeometry(7, 13).rotateX(-Math.PI / 2), headPoolMat = new THREE.MeshBasicMaterial({ map: radTex, color: 0xb4d2ff, opacity: .55, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
 function addLane(axis, c, dir, grp, stops, L, n, types, speed) {
   const lane = { axis, c, dir, grp, stops, L, vs: [] }; lanes.push(lane);
   for (let k = 0; k < n; k++) {
@@ -769,6 +773,8 @@ function addLane(axis, c, dir, grp, stops, L, n, types, speed) {
     const v = { lane, mesh, len: info.len, s: -L + (k + rr(.15, .85)) * 2 * L / n, max: rr(speed[0], speed[1]), speed: 0, tails: [], type };
     v.speed = v.max;
     for (const t of info.tails) v.tails.push(bulb(type === 'bike' ? 'Bike light' : type === 'bus' ? 'Bus tail light' : type === 'taxi' ? 'Taxi tail light' : 'Tail light', t, [t[0], t[1] + .12, t[2] + .55], { par: mesh, size: type === 'bike' ? 1 : 1.5, lum: 7, r: type === 'bike' ? .05 : .085 }));
+    for (const h of info.heads) bulb('Headlight', h, [h[0], h[1] + .1, h[2] - .6], { par: mesh, c: 'c', size: type === 'bike' ? 1.2 : 2, lum: type === 'bike' ? 6 : 16, r: type === 'bike' ? .05 : .09 });
+    if (type !== 'bike') { const hp = new THREE.Mesh(headPoolGeo, headPoolMat); hp.position.set(0, .06, -info.len / 2 - 5.2); hp.renderOrder = 2; mesh.add(hp); }
     if (type === 'taxi') bulb('Taxi sign', [0, 1.52, .2], [0, 2.1, .2], { par: mesh, c: 'y', size: 1.7, lum: 6, r: .09 });
     if (type === 'police') { const ph = R(); bulb('Police light', [-.4, 1.5, .25], [-.4, 2.1, .25], { par: mesh, c: 'b', size: 3, lum: 30, r: .1, blink: [.5, .5, ph] }); bulb('Police light', [.4, 1.5, .25], [.4, 2.1, .25], { par: mesh, c: 'r', size: 3, lum: 30, r: .1, blink: [.5, .5, ph + .5] }); }
     if (type !== 'bike') { const pm = new THREE.Mesh(tailPoolGeo, tailPoolMat); pm.position.set(0, .06, info.len / 2 + 2.6); pm.renderOrder = 2; mesh.add(pm); }
