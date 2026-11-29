@@ -15,6 +15,8 @@
     --font:Futura,'Century Gothic','Trebuchet MS',sans-serif;--ls:.1em;--fs:11px}
   body[data-style=ink]{--fg:#111;--acc:#c22a20;--glow:none;--chip:#ffe817;--bd:2px solid #111;--rad:12px;--pad:5px 11px;
     --font:'Arial Narrow','Helvetica Neue',Arial,sans-serif;--ls:.04em;--fs:12px}
+  body[data-style=blueprint]{--fg:#e8f2ff;--acc:#8fd6ff;--glow:none;--chip:#0b2f66e6;--bd:1px dashed #e8f2ffcc;--rad:0;--pad:5px 9px;
+    --font:'Courier New',Courier,monospace;--ls:.1em;--fs:11px}
   body[data-style=comix]{--fg:#111;--acc:#d9231f;--glow:none;--chip:#fff8d6;--bd:3px solid #111;--rad:0;--pad:5px 10px;
     --font:'Comic Sans MS','Chalkboard SE','Comic Neue',cursive;--ls:.02em;--fs:12px}
   html,body{margin:0;height:100%;background:#050305;overflow:hidden;color:var(--fg);
@@ -44,11 +46,11 @@
   #ret i{position:absolute;left:44px;top:6px;font-style:normal;white-space:nowrap;text-shadow:var(--glow);background:var(--chip);padding:var(--pad);border-radius:var(--rad)}
   #ret.gem{border-color:#c66bff;color:#c66bff}
   #info u{text-decoration:none;color:#a04cff}
-  #spells{top:154px}
+  #spells{top:154px}#mode{top:190px}
   #orbs{left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;white-space:nowrap}
   #orbs i{width:16px;height:16px;border-radius:50%;border:2px solid var(--fg);box-sizing:border-box;display:inline-block}
   #orbs b{color:var(--acc);margin-left:6px}
-  #book{right:12px;top:194px;display:none;line-height:1.9;text-align:right}
+  #book{right:12px;top:230px;display:none;line-height:1.9;text-align:right}
   #book i{width:10px;height:10px;border-radius:50%;display:inline-block;margin-left:3px;vertical-align:middle}
   #book.open{display:block}
   #fade{position:fixed;inset:0;background:#050305;transition:opacity 1.6s;pointer-events:none}
@@ -68,6 +70,7 @@
 <button id="fast" class="btn">Time ×1</button>
 <button id="style" class="btn">Style</button>
 <button id="spells" class="btn">Spells</button>
+<button id="mode" class="btn">Mode · Spells</button>
 <div id="orbs" class="hud"></div>
 <div id="book" class="hud"></div>
 <div id="gem"></div>
@@ -1179,13 +1182,14 @@ const STYLES = [
   { id: 'night', name: 'Night', exp: 1.9, amb: 1.3, fogN: 0x0b1614, fogD: 0x6a7a70, skyN: 0x060d0c, skyD: 0x7f8f84 },
   { id: 'pulp', name: 'Pulp', exp: 2.4, amb: 1.5, fogN: 0x10303a, fogD: 0xa8d4c6, skyN: 0x13262f, skyD: 0xf6e9b8 },
   { id: 'ink', name: 'Ink', exp: 2.7, amb: 1.6, fogN: 0x505050, fogD: 0xd0d0d0, skyN: 0xc9930f, skyD: 0xf4b81f },
-  { id: 'comix', name: 'Comix', exp: 2.4, amb: 1.5, fogN: 0x1c1746, fogD: 0xd89048, skyN: 0x241a58, skyD: 0xf59b2e }
+  { id: 'comix', name: 'Comix', exp: 2.4, amb: 1.5, fogN: 0x1c1746, fogD: 0xd89048, skyN: 0x241a58, skyD: 0xf59b2e },
+  { id: 'blueprint', name: 'Blueprint', exp: 2.6, amb: 1.7, fogN: 0x303030, fogD: 0x606060, skyN: 0x0b2f66, skyD: 0x1554a6 }
 ];
 let styleI = 0; const _ca = new THREE.Color(), _cb = new THREE.Color(); let dayK = 0;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 function setStyle(i) {
   styleI = (i % STYLES.length + STYLES.length) % STYLES.length; const S = STYLES[styleI];
-  document.body.dataset.style = S.id; postMat.uniforms.style.value = styleI; postMat.uniforms.expo.value = S.exp; patU.value = [.35, .5, .85, .95, 1][styleI];
+  document.body.dataset.style = S.id; postMat.uniforms.style.value = styleI; postMat.uniforms.expo.value = S.exp; patU.value = [.35, .5, .85, .95, 1, .7][styleI];
   document.getElementById('style').textContent = 'Style · ' + S.name; try { localStorage.setItem('rl-style', S.id); } catch (e) {}
 }
 function stepDay() {
@@ -1446,7 +1450,16 @@ const SPELLS = {
   BBG: ['Ghost', 'pass through glass once', () => { FX.ghost = 1; }]
 };
 const orbEl = document.getElementById('orbs'), bookEl = document.getElementById('book');
+/* second mode: every colour is a jump through time instead of a spell ingredient */
+let mode = 0; const SKIP = { R: 3, G: 1, Y: .25, B: -1 }, skipLabel = h => (h < 0 ? '−' : '+') + (Math.abs(h) < 1 ? Math.abs(h) * 60 + 'm' : Math.abs(h) + 'h');
+function timeSkip(h) {
+  if (h > 0) for (let k = Math.ceil(h * HR * 2); k--;) { T += .5; stepTraffic(T, .5); clock = (clock + .5 * 24 / DAY) % 24; stepAgents(T, .5); }   // really live through it, fast
+  else clock = ((clock + h) % 24 + 24) % 24;                                                                                                       // blue winds the clock back
+  castName = 'time ' + skipLabel(h); castT = 3;
+}
+document.getElementById('mode').onclick = e => { mode = 1 - mode; e.target.textContent = mode ? 'Mode · Time skips' : 'Mode · Spells'; orbs.length = 0; orbEl._t = ''; };
 function drawOrbs() {
+  if (mode) { const txt = Object.keys(SKIP).map(k => `<i style="background:${ECOL[k]};border-color:${ECOL[k]}"></i>${skipLabel(SKIP[k])}`).join(' ') + (castT > 0 ? `<b>${castName}</b>` : ''); if (txt !== orbEl._t) orbEl.innerHTML = orbEl._t = txt; return; }
   let h = ''; for (let k = 0; k < 3; k++) h += `<i style="${orbs[k] ? `background:${ECOL[orbs[k]]};border-color:${ECOL[orbs[k]]}` : ''}"></i>`;
   const act = []; if (FX.stop > 0) act.push('red light'); if (FX.go > 0) act.push('green wave'); if (FX.reveal > 0) act.push('prism'); if (FX.reach > 0) act.push('long reach ×' + FX.reach); if (FX.ghost > 0) act.push('ghost');
   const txt = h + (castT > 0 ? `<b>${castName}</b>` : act.length ? `<b>${act.join(' · ')}</b>` : ''); if (txt !== orbEl._t) orbEl.innerHTML = orbEl._t = txt;
@@ -1463,7 +1476,7 @@ document.getElementById('spells').onclick = () => bookEl.classList.toggle('open'
 function drawVision() {
   const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2; vctx.setTransform(PR, 0, 0, PR, 0, 0); vctx.clearRect(0, 0, W, H);
   if (trans || follow) return;
-  const ink = styleI >= 3 ? '0,0,0' : '255,255,255'; vctx.font = '700 10px ui-monospace, Menlo, Consolas, monospace'; vctx.textAlign = 'right'; vctx.textBaseline = 'top';
+  const ink = styleI === 3 || styleI === 4 ? '0,0,0' : '255,255,255'; vctx.font = '700 10px ui-monospace, Menlo, Consolas, monospace'; vctx.textAlign = 'right'; vctx.textBaseline = 'top';
   vctx.strokeStyle = `rgba(${ink},.85)`; vctx.lineWidth = 1; vctx.beginPath(); vctx.moveTo(cx - 9, cy); vctx.lineTo(cx - 3, cy); vctx.moveTo(cx + 3, cy); vctx.lineTo(cx + 9, cy); vctx.moveTo(cx, cy - 9); vctx.lineTo(cx, cy - 3); vctx.moveTo(cx, cy + 3); vctx.lineTo(cx, cy + 9); vctx.stroke();
   for (const b of reachList) {
     if (b.lit < .1 && !b.blink) continue; _v.copy(b.pos).project(camera); if (_v.z > 1 || _v.z < -1) continue;
@@ -1473,7 +1486,7 @@ function drawVision() {
     const kx = cx < sx ? x0 : x1, ky = cy < sy ? y0 : y1, dx = kx - cx, dy = ky - cy, dl = Math.hypot(dx, dy);
     if (dl > 16) { vctx.strokeStyle = `rgba(${ink},${hot ? .95 : .28})`; vctx.lineWidth = hot ? 1.5 : 1; vctx.beginPath(); vctx.moveTo(cx + dx / dl * 14, cy + dy / dl * 14); vctx.lineTo(kx, ky); vctx.stroke(); }
     vctx.strokeStyle = `rgba(${ink},${hot ? 1 : .8})`; vctx.lineWidth = hot ? 2 : 1; vctx.strokeRect(x0, y0, sz, sz);
-    vctx.fillStyle = `rgba(${ink},${hot ? 1 : .85})`; vctx.fillText(ELEM[b.c] || '·', x1, y1 + 2);
+    vctx.fillStyle = `rgba(${ink},${hot ? 1 : .85})`; vctx.fillText(mode ? (SKIP[ELEM[b.c]] ? skipLabel(SKIP[ELEM[b.c]]) : '·') : ELEM[b.c] || '·', x1, y1 + 2);
   }
 }
 
@@ -1506,7 +1519,7 @@ function jump(b, instant) {
   if (!b || (b === cur && !follow)) return;
   follow = null;
   const from = camera.position.clone(), dist = from.distanceTo(b.eye);
-  cur = b; b.seen = true; jumps++; if (FX.reach > 0) FX.reach--; if (!instant) addOrb(b);
+  cur = b; b.seen = true; jumps++; if (FX.reach > 0) FX.reach--; if (!instant) { if (mode) { const h = SKIP[ELEM[b.c]]; if (h) timeSkip(h); } else addOrb(b); }
   const fx = b.eye.x - b.pos.x, fz = b.eye.z - b.pos.z; let y1 = yaw, p1 = pitch;
   // keep the way you were looking, unless that would put a wall right in your face
   const wallAhead = blocked(b.eye, _ft.set(b.eye.x - Math.sin(yaw) * 2.6, b.eye.y, b.eye.z - Math.cos(yaw) * 2.6)) === 1;
@@ -1623,7 +1636,7 @@ const postMat = new THREE.ShaderMaterial({
       } else {
         vec3 cd = disp(t.rgb); float l = luma(cd), mx = max(cd.r, max(cd.g, cd.b)), mn = min(cd.r, min(cd.g, cd.b));
         vec3 n = cd / (mx + .001); float s = smoothstep(.3, .62, (mx - mn) / (mx + .03)) * smoothstep(.14, .42, mx);
-        vec2 px = (style == 1 ? 1.0 : style == 2 ? 1.3 : 1.8) * pr / res;          // ink lines from colour + silhouette breaks
+        vec2 px = (style == 1 || style == 5 ? 1.0 : style == 2 ? 1.3 : 1.8) * pr / res;          // ink lines from colour + silhouette breaks
         vec4 x1 = texture2D(tD, uv + vec2(px.x, 0.0)), x0 = texture2D(tD, uv - vec2(px.x, 0.0)), y1 = texture2D(tD, uv + vec2(0.0, px.y)), y0 = texture2D(tD, uv - vec2(0.0, px.y));
         float e = abs(luma(disp(x1.rgb)) - luma(disp(x0.rgb))) + abs(luma(disp(y1.rgb)) - luma(disp(y0.rgb))) + abs(x1.a - x0.a) + abs(y1.a - y0.a);
         float edge = smoothstep(.1, .22, e);
@@ -1642,6 +1655,17 @@ const postMat = new THREE.ShaderMaterial({
           float b = floor(l * 4.5 + (dotv - .55) * .3);
           o = ramp(clamp(b / 4.0, 0.0, 1.0), vec3(0.043,0.043,0.043), vec3(0.227,0.227,0.227), vec3(0.490,0.490,0.490), vec3(0.741,0.741,0.741), vec3(0.949,0.949,0.933)); o = mix(o, accent(n, vec3(0.843,0.212,0.169), vec3(0.957,0.722,0.122), vec3(0.498,0.576,0.667), vec3(0.247,0.541,0.333), vec3(0.627,0.298,1.000)) * (.45 + .6 * mx), s * .9); o = mix(o, vec3(.03), edge);
           o = mix(sk, o, a); o = mix(o, vec3(.03), edge * (1.0 - a));
+        } else if (style == 5) {   // blueprint: white line drawing on drafting blue, with a measured grid
+          vec3 paper = sky; float band = floor(l * 4.0 + .5) / 4.0;
+          o = mix(paper * .72, paper * 1.5 + vec3(.03, .06, .1), band * .8);
+          float hatch = step(.5, fract((gl_FragCoord.x + gl_FragCoord.y) / (pr * 5.0)));          // drafting hatch in the dark masses
+          o = mix(o, o * 1.28, hatch * (1.0 - smoothstep(.05, .3, l)) * a);
+          o = mix(o, vec3(.93, .97, 1.0), smoothstep(.06, .16, e) * .92);
+          o = mix(o, mix(vec3(.75, .93, 1.0), vec3(1.0), mx), s * .85 + smoothstep(.75, 1.0, mx) * .5);     // lights read as white-cyan marks
+          o = mix(paper, o, a); o = mix(o, vec3(.93, .97, 1.0), edge * (1.0 - a) * .9);
+          vec2 gp = gl_FragCoord.xy / pr; float g1 = max(step(mod(gp.x, 32.0), 1.0), step(mod(gp.y, 32.0), 1.0)), g2 = max(step(mod(gp.x, 160.0), 1.2), step(mod(gp.y, 160.0), 1.2));
+          o += vec3(.5, .7, 1.0) * (g1 * .055 + g2 * .09);
+          o *= clamp(1.0 - dot(d, d) * .5, 0.0, 1.0);
         } else {                   // comic panel: flat saturated colour, heavy inks, dots in the shadows
           vec3 q = floor(cd * 4.0 + (dotv - .5) * .7 + .5) / 4.0; q = mix(vec3(luma(q)), q, 1.6) * 1.12;
           q = mix(q, vec3(.03, .02, .08), (1.0 - smoothstep(.06, .16, l)) * .85);
@@ -1733,7 +1757,7 @@ requestAnimationFrame(() => { document.getElementById('fade').style.opacity = 0;
 window.__redlight = {
   setDemo(v) { demo = !!v; demoT = 0; }, startDemo() { this.setDemo(true); }, stopDemo() { this.setDemo(false); },
   state: () => ({ score: jumps, mode: cur.kind, bulbs: NBU, kinds: KINDS.length, seen: bulbs.filter(b => b.seen).length, gems: gems.length, got }),
-  bulbs, gems, agents, places, pop, flocks, flags, crumbs, parked, fx: FX, orbs, addOrb, spells: SPELLS, casts: () => casts, settle: n => { for (let k = 0; k < n; k++) stepCamera(.05); }, style: setStyle, follow: i => startFollow(agents[i]), following: () => follow && follow.id, stat, jump, pick, pickGem, collect, hop, camera, blocked, sim: (n, dt) => { for (let k = 0; k < n; k++) { T += dt; stepTraffic(T, dt); clock = (clock + dt * 24 / DAY) % 24; stepAgents(T, dt); } return clock; }, time: (h, ts) => { if (h != null) clock = h; if (ts) timeScale = ts; return clock; }, look: (y, p, f) => { yaw = y; pitch = p; if (f) fov = f; }
+  bulbs, gems, agents, places, pop, flocks, flags, crumbs, parked, fx: FX, orbs, addOrb, setMode: m => { if (mode !== m) document.getElementById('mode').click(); }, spells: SPELLS, casts: () => casts, settle: n => { for (let k = 0; k < n; k++) stepCamera(.05); }, style: setStyle, follow: i => startFollow(agents[i]), following: () => follow && follow.id, stat, jump, pick, pickGem, collect, hop, camera, blocked, sim: (n, dt) => { for (let k = 0; k < n; k++) { T += dt; stepTraffic(T, dt); clock = (clock + dt * 24 / DAY) % 24; stepAgents(T, dt); } return clock; }, time: (h, ts) => { if (h != null) clock = h; if (ts) timeScale = ts; return clock; }, look: (y, p, f) => { yaw = y; pitch = p; if (f) fov = f; }
 };
 </script>
 </body>
