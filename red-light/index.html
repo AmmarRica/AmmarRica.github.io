@@ -1479,13 +1479,17 @@ function drawVision() {
   if (trans || follow) return;
   const ink = styleI === 3 || styleI === 4 ? '0,0,0' : '255,255,255'; vctx.font = '700 10px ui-monospace, Menlo, Consolas, monospace'; vctx.textAlign = 'right'; vctx.textBaseline = 'top';
   vctx.strokeStyle = `rgba(${ink},.85)`; vctx.lineWidth = 1; vctx.beginPath(); vctx.moveTo(cx - 9, cy); vctx.lineTo(cx - 3, cy); vctx.moveTo(cx + 3, cy); vctx.lineTo(cx + 9, cy); vctx.moveTo(cx, cy - 9); vctx.lineTo(cx, cy - 3); vctx.moveTo(cx, cy + 3); vctx.lineTo(cx, cy + 9); vctx.stroke();
+  // lead lines are only drawn to lights inside a square in the middle of the screen (corner ticks mark it)
+  const zone = Math.min(W, H) * .3; vctx.strokeStyle = `rgba(${ink},.45)`; vctx.lineWidth = 1; vctx.beginPath();
+  for (const a of [-1, 1]) for (const b of [-1, 1]) { const x = cx + a * zone, y = cy + b * zone; vctx.moveTo(x - a * 12, y); vctx.lineTo(x, y); vctx.lineTo(x, y - b * 12); }
+  vctx.stroke();
   for (const b of reachList) {
     if (b.lit < .1 && !b.blink) continue; _v.copy(b.pos).project(camera); if (_v.z > 1 || _v.z < -1) continue;
     const sx = (_v.x + 1) * W / 2, sy = (1 - _v.y) * H / 2; if (sx < -20 || sx > W + 20 || sy < -20 || sy > H + 20) continue;
     const hot = hover && hover.b === b, sz = clamp(640 / Math.sqrt(b.d2 + 1), 10, 30) + (hot ? 6 : 0), h = sz / 2, x0 = sx - h, y0 = sy - h, x1 = sx + h, y1 = sy + h;
     // lead line stops at the corner nearest the centre, so it never crosses the box
     const kx = cx < sx ? x0 : x1, ky = cy < sy ? y0 : y1, dx = kx - cx, dy = ky - cy, dl = Math.hypot(dx, dy);
-    if (dl > 16) { vctx.strokeStyle = `rgba(${ink},${hot ? .95 : .28})`; vctx.lineWidth = hot ? 1.5 : 1; vctx.beginPath(); vctx.moveTo(cx + dx / dl * 14, cy + dy / dl * 14); vctx.lineTo(kx, ky); vctx.stroke(); }
+    if (dl > 16 && (hot || (Math.abs(sx - cx) <= zone && Math.abs(sy - cy) <= zone))) { vctx.strokeStyle = `rgba(${ink},${hot ? .95 : .28})`; vctx.lineWidth = hot ? 1.5 : 1; vctx.beginPath(); vctx.moveTo(cx + dx / dl * 14, cy + dy / dl * 14); vctx.lineTo(kx, ky); vctx.stroke(); }
     vctx.strokeStyle = `rgba(${ink},${hot ? 1 : .8})`; vctx.lineWidth = hot ? 2 : 1; vctx.strokeRect(x0, y0, sz, sz);
     vctx.fillStyle = `rgba(${ink},${hot ? 1 : .85})`; vctx.fillText(mode ? (SKIP[ELEM[b.c]] ? skipLabel(SKIP[ELEM[b.c]]) : '·') : ELEM[b.c] || '·', x1, y1 + 2);
   }
@@ -1716,7 +1720,7 @@ yaw = Math.atan2(startB.pos.x + 60, startB.pos.z - 40); pitch = -.42;
 let last = performance.now(), T = 0, demo = false, demoT = 0;
 function tick(now) {
   if (!(fov > 10 && fov < 120)) fov = 68; if (yaw !== yaw) yaw = 0; if (pitch !== pitch) pitch = 0;   // self-heal if any input ever produced a bad value
-  const rdt = Math.min(.5, (now - last) / 1000), dt = Math.min(.05, rdt); last = now;
+  const rdt = clamp((now - last) / 1000, 0, .5), dt = Math.min(.05, rdt); last = now;
   const ks = 1.4 * dt * fov / 68;
   if (keys.has('ArrowLeft') || keys.has('KeyA')) yaw += ks; if (keys.has('ArrowRight') || keys.has('KeyD')) yaw -= ks;
   if (keys.has('ArrowUp') || keys.has('KeyW')) pitch = Math.min(1.55, pitch + ks); if (keys.has('ArrowDown') || keys.has('KeyS')) pitch = Math.max(-1.55, pitch - ks);
@@ -1726,7 +1730,7 @@ function tick(now) {
   flow = still >= COAST ? 0 : (1 - still / COAST) ** 2; running = flow > 0; const sd = dt * flow;
   if (running) for (let k = 0; k < timeScale; k++) { T += sd; stepTraffic(T, sd); }
   clock = (clock + sd * timeScale * 24 / DAY) % 24; for (const f of fliers) f(T, sd); stepAgents(T, sd * timeScale); stepBirds(T, sd * timeScale); windU.value = T; stepDay();
-  FX.stop -= sd; FX.go -= sd; FX.reveal -= sd; if (castT > 0) castT -= dt; drawOrbs(); drawClock();
+  FX.stop = Math.max(0, FX.stop - sd); FX.go = Math.max(0, FX.go - sd); FX.reveal = Math.max(0, FX.reveal - sd); if (castT > 0) castT -= dt; drawOrbs(); drawClock();
   scene.updateMatrixWorld(); stepBulbs(T); stepReach(rdt); stepCamera(dt); camera.updateMatrixWorld(); stepLights();
   if (demo) { yaw += dt * .25; demoT -= dt; if (demoT <= 0 && !trans) { demoT = 2.2; const gh = pickGem(innerWidth / 2, innerHeight / 2, 2000); if (gh && gh.dist <= REACH) collect(gh); const h = pick(innerWidth * (.2 + Math.random() * .6), innerHeight * (.3 + Math.random() * .5), 400); h && !h.glass ? jump(h.b) : randomJump(); } }
   const gh = (mouse && !drag && !trans) ? pickGem(mouse[0], mouse[1], 34) : null;
