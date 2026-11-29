@@ -168,7 +168,7 @@ const UP = [0, 1, 0], Z4 = [0, 0, 0, 0];
 
 /* ---------- renderer / scene ---------- */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-const PR = Math.min(devicePixelRatio || 1, 2);
+const PR = clamp((devicePixelRatio || 1) * 1.25, 1.5, 2.5);
 renderer.setPixelRatio(PR);
 document.body.prepend(renderer.domElement);
 const vis = document.createElement('canvas'); vis.id = 'vis'; renderer.domElement.after(vis); const vctx = vis.getContext('2d');
@@ -1245,10 +1245,10 @@ const glowMat = new THREE.ShaderMaterial({
       float px = size * uScale / max(d, .01); float f = exp(-d*d*0.0000009);
       float cf = 1.0 - smoothstep(.12, .5, length(gl_Position.xy / gl_Position.w * .5 * uAsp));   // 1 in the middle of the screen
       vI = inten * f * (px < uMin ? max(px/uMin, .35) : 1.0) * (rc > .5 ? 1.0 + 1.1 * cf : .5);
-      gl_PointSize = clamp(px * (1.0 + .55 * rc * cf), uMin * (1.0 + .8 * rc * cf), 420.0); }`,
+      gl_PointSize = clamp(px * .62 * (1.0 + .3 * rc * cf), uMin * (1.0 + .6 * rc * cf), 260.0); }`,
   fragmentShader: `varying float vI; varying vec3 vC; void main(){ float d = length(gl_PointCoord - .5) * 2.0; if (d > 1.0) discard;
-      float h = pow(1.0 - d, 2.6), c = smoothstep(.34, .0, d);
-      gl_FragColor = vec4(vC * h * .95 + mix(vC, vec3(1.0), .3) * c * .8, 1.0) * vI; }`
+      float h = pow(1.0 - d, 7.0) * .5, c = 1.0 - smoothstep(.26, .34, d);
+      gl_FragColor = vec4(vC * h + mix(vC, vec3(1.0), .35) * c * .95, 1.0) * vI; }`
 });
 const glow = new THREE.Points(glowGeo, glowMat); glow.frustumCulled = false; glow.renderOrder = 3; scene.add(glow);
 const ballMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), NBU); ballMesh.frustumCulled = false; scene.add(ballMesh);
@@ -1621,7 +1621,7 @@ const postMat = new THREE.ShaderMaterial({
     void main(){
       vec2 uv = vUv, d = uv - .5; vec4 t = texture2D(tD, uv); float a = clamp(t.a, 0.0, 1.0); vec3 o;
       if (style == 0) {
-        vec2 off = d * .0034;
+        vec2 off = d * .0012;
         vec3 c = vec3(texture2D(tD, uv + off).r, t.g, texture2D(tD, uv - off).b);
         c = grade(1.0 - exp(-c * expo)); float lum = max(c.r, max(c.g, c.b));   // lift the picture before the tube look
         float cs = 13.0 * pr; vec2 cell = floor(gl_FragCoord.xy / cs), cuv = fract(gl_FragCoord.xy / cs); float rows = res.y / cs;
