@@ -1256,7 +1256,7 @@ function setBall(b) { _m.makeScale(b.r, b.r, b.r).setPosition(b.pos); ballMesh.s
 bulbs.forEach(setBall);
 const KINDS = [...new Set(bulbs.map(b => b.kind))];
 /* you can only fly to the REACHN nearest lit bulbs: the count sets the distance */
-const REACHN = 90, _rd = new Float32Array(NBU), reachList = []; let reachT = 0, reachD = 0;
+const REACHN = 36, _rd = new Float32Array(NBU), reachList = []; let reachT = 0, reachD = 0;
 function stepReach(dt) {
   if ((reachT -= dt) > 0) return; reachT = .2; const p = trans ? cur.eye : camera.position; let n = 0;
   for (let i = 0; i < NBU; i++) { const b = bulbs[i]; b.d2 = b.pos.distanceToSquared(p); if (b !== cur && (b.lit > .1 || b.blink)) _rd[n++] = b.d2; }
@@ -1519,7 +1519,7 @@ function jump(b, instant) {
   if (!b || (b === cur && !follow)) return;
   follow = null;
   const from = camera.position.clone(), dist = from.distanceTo(b.eye);
-  cur = b; b.seen = true; jumps++; if (FX.reach > 0) FX.reach--; if (!instant) { if (mode) { const h = SKIP[ELEM[b.c]]; if (h) timeSkip(h); } else addOrb(b); }
+  cur = b; b.seen = true; jumps++; reachT = 0; if (FX.reach > 0) FX.reach--; if (!instant) { if (mode) { const h = SKIP[ELEM[b.c]]; if (h) timeSkip(h); } else addOrb(b); }
   const fx = b.eye.x - b.pos.x, fz = b.eye.z - b.pos.z; let y1 = yaw, p1 = pitch;
   // keep the way you were looking, unless that would put a wall right in your face
   const wallAhead = blocked(b.eye, _ft.set(b.eye.x - Math.sin(yaw) * 2.6, b.eye.y, b.eye.z - Math.cos(yaw) * 2.6)) === 1;
@@ -1724,7 +1724,7 @@ function tick(now) {
   if (running) for (let k = 0; k < timeScale; k++) { T += sd; stepTraffic(T, sd); }
   clock = (clock + sd * timeScale * 24 / DAY) % 24; for (const f of fliers) f(T, sd); stepAgents(T, sd * timeScale); stepBirds(T, sd * timeScale); windU.value = T; stepDay();
   FX.stop -= sd; FX.go -= sd; FX.reveal -= sd; if (castT > 0) castT -= dt; drawOrbs(); drawClock();
-  scene.updateMatrixWorld(); stepBulbs(T); stepReach(dt); stepCamera(dt); camera.updateMatrixWorld(); stepLights();
+  scene.updateMatrixWorld(); stepBulbs(T); stepReach(rdt); stepCamera(dt); camera.updateMatrixWorld(); stepLights();
   if (demo) { yaw += dt * .25; demoT -= dt; if (demoT <= 0 && !trans) { demoT = 2.2; const gh = pickGem(innerWidth / 2, innerHeight / 2, 2000); if (gh && gh.dist <= REACH) collect(gh); const h = pick(innerWidth * (.2 + Math.random() * .6), innerHeight * (.3 + Math.random() * .5), 400); h && !h.glass ? jump(h.b) : randomJump(); } }
   const gh = (mouse && !drag && !trans) ? pickGem(mouse[0], mouse[1], 34) : null;
   hover = gh || ((mouse && !drag && !trans) ? pick(mouse[0], mouse[1], 30) : null);
