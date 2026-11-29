@@ -48,7 +48,7 @@
 <div id="title" class="hud">Red Light</div>
 <div id="info" class="hud"></div>
 <div id="hint" class="hud">click a light · fly &nbsp;—&nbsp; click a person · follow &nbsp;—&nbsp; door lights lead inside</div>
-<button id="rand" class="btn">Random</button>
+<button id="rand" class="btn">Random near</button>
 <button id="hop" class="btn">Next lamp ▸</button>
 <button id="fast" class="btn">Time ×1</button>
 <button id="style" class="btn">Style</button>
@@ -251,6 +251,7 @@ function carInto(g, type, col) {
   const wheels = (x, z, s = .62) => { for (const a of [-1, 1]) for (const b of [-1, 1]) g.box(a * x, 0, b * z, .22, s, s, K); };
   const tails = [];
   const tl = (x, y, z, w = .4, h = .14) => { g.box(x, y, z, w, h, .06, LENS); tails.push([x, y + h / 2, z + .07]); };
+  if (type === 'lite') { g.box(0, .25, 0, 1.75, .55, 4.2, col); g.box(0, .8, .2, 1.55, .45, 2.2, GL); g.box(0, 0, 1.3, 1.8, .6, .6, K); g.box(0, 0, -1.3, 1.8, .6, .6, K); g.box(0, .55, 2.1, 1.5, .14, .04, LENS); return { len: 4.2, tails: [] }; }
   let len = 4.4;
   if (type === 'sedan' || type === 'taxi' || type === 'police') {
     wheels(.82, 1.35); g.box(0, .28, 0, 1.78, .52, 4.4, col); g.box(0, .8, .25, 1.6, .46, 2.3, GL); g.box(0, 1.26, .25, 1.5, .06, 2.0, col);
@@ -315,7 +316,7 @@ function roof(cx, cz, y, w, d, big) {
     bulb('Roof beacon', [x, y + h + .1, z], [x, y + h + .7, z], { size: 3.2, lum: 25, r: .16, blink: ch(.6) ? [rr(1.2, 2.6), .5, R()] : null });
   }
   if (w > 12 && ch(.16)) { // billboard
-    const nc = neonCol(), z = cz + (ch(.5) ? 1 : -1) * (d / 2 - 1), k = ri(0, 7), bw = Math.min(w - 2, 11), bh = bw * .22;
+    const nc = 'b', z = cz + (ch(.5) ? 1 : -1) * (d / 2 - 1), k = ri(0, 7), bw = Math.min(w - 2, 11), bh = bw * .22;
     F.box(cx - bw / 3, y, z, .2, 2.4, .2, 0x1a1a1a); F.box(cx + bw / 3, y, z, .2, 2.4, .2, 0x1a1a1a); F.box(cx, y + 2.2, z, bw + .3, bh + .3, .24, 0x101010);
     SG.quad([cx - bw / 2, y + 2.35, z + .13], [cx + bw / 2, y + 2.35, z + .13], [cx + bw / 2, y + 2.35 + bh, z + .13], [cx - bw / 2, y + 2.35 + bh, z + .13], [0, 0, 1], COL[nc].hex, uvH(k));
     SG.quad([cx + bw / 2, y + 2.35, z - .13], [cx - bw / 2, y + 2.35, z - .13], [cx - bw / 2, y + 2.35 + bh, z - .13], [cx + bw / 2, y + 2.35 + bh, z - .13], [0, 0, -1], COL[nc].hex, uvH(k));
@@ -417,7 +418,7 @@ function fireEscape(x, z, nx, nz, w, fl) {
   frame();
 }
 function bladeSign(x, y, z, nx, nz, h) {
-  frame(x, y, z, yawOf(nx, nz)); const k = ri(0, 7), hw = h / 16, nc = neonCol();
+  frame(x, y, z, yawOf(nx, nz)); const k = ri(0, 7), hw = h / 16, nc = 'r';
   F.box(0, 0, .3 + hw, .2, h, hw * 2 + .2, 0x0c0c0c); F.box(0, h * .85, .15, .08, .08, .3, 0x222222); F.box(0, h * .15, .15, .08, .08, .3, 0x222222);
   SG.quad([.11, 0, .4 + hw * 2], [.11, 0, .4], [.11, h, .4], [.11, h, .4 + hw * 2], [1, 0, 0], COL[nc].hex, uvV(k));
   SG.quad([-.11, 0, .4], [-.11, 0, .4 + hw * 2], [-.11, h, .4 + hw * 2], [-.11, h, .4], [-1, 0, 0], COL[nc].hex, uvV(k));
@@ -463,7 +464,7 @@ function tower(x0, z0, w, d, fl) {
 
 /* ---------- street furniture ---------- */
 function lamp(x, z, nx, nz, y0 = .18, bridge = false) {
-  const c = nz ? 'w' : 'c', kind = bridge ? 'Bridge lamp' : nz ? 'Street lamp' : 'Avenue lamp';
+  const c = 'w', kind = bridge ? 'Bridge lamp' : nz ? 'Street lamp' : 'Avenue lamp';
   F.cyl(x, y0, z, .11, .07, 7, 0x222224, 6); F.cyl(x, y0, z, .2, .14, .5, 0x222224, 6);
   F.box(x + nx * .85, y0 + 6.95, z + nz * .85, nx ? 1.9 : .09, .09, nz ? 1.9 : .09, 0x222224);
   const hx = x + nx * 1.7, hz = z + nz * 1.7; F.box(hx, y0 + 6.84, hz, .6, .14, .6, 0x1a1a1c);
@@ -479,9 +480,9 @@ function prop(x, z, along) { // along: 0 = sidewalk runs along x, 1 = along z
   if (k < .2) { F.cyl(x, .18, z, .16, .13, .6, 0x3c1210, 6); F.cyl(x, .78, z, .1, 0, .18, 0x3c1210, 6); F.box(x, .5, z, .46, .1, .1, 0x3c1210, ry); }
   else if (k < .42) { F.cyl(x, .18, z, .28, .32, .9, 0x1e2420, 8); F.cyl(x, 1.08, z, .34, .3, .08, 0x161616, 8); }
   else if (k < .55) { F.box(x, .18, z, .1, .5, .1, 0x18202c); F.box(x, .6, z, .6, .8, .55, 0x1c2a40, ry); F.box(x, 1.4, z, .62, .14, .5, 0x1c2a40, ry); }
-  else if (k < .72) { F.at(x, .18, z, ry); F.box(0, .42, 0, 1.8, .07, .5, 0x3a2e24); F.box(0, .5, -.24, 1.8, .5, .06, 0x3a2e24); F.box(-.8, 0, 0, .08, .42, .5, 0x151515); F.box(.8, 0, 0, .08, .42, .5, 0x151515); F.at(); }
-  else if (k < .8) { F.at(x, .18, z, ry); F.box(0, 0, 0, 2.6, 2.3, 1.3, 0x1c2a22); F.box(0, 2.3, .2, 2.9, .12, 1.9, 0x252528); F.box(0, .9, .68, 2.3, 1.1, .05, 0x0a0c10); NE.at(x, .18, z, ry); NE.box(0, 2.1, .7, 1.2, .1, .04, COL.y.hex); NE.at(); bulb('Newsstand', F.w(0, 2.15, .76), F.w(0, 1.8, 1.5), { size: 2, lum: 14, r: .05, c: 'y' }); F.at(); }
-  else if (k < .9) { F.at(x, .18, z, ry); for (let i = -2; i <= 2; i++) { F.box(i * .55, 0, 0, .05, .8, .05, 0x3a3a3c); } F.box(0, .8, 0, 2.3, .05, .05, 0x3a3a3c); if (ch(.6)) { const g = F, s = [g.ox, g.oy, g.oz]; g.box(.3, 0, .5, .05, .62, .62, 0x080808, .3); g.box(.3, 0, -.45, .05, .62, .62, 0x080808, .3); g.box(.3, .45, 0, .05, .07, .95, 0x4a2a22, .3); } F.at(); }
+  else if (k < .66) { F.at(x, .18, z, ry); F.box(0, .42, 0, 1.8, .07, .5, 0x3a2e24); F.box(0, .5, -.24, 1.8, .5, .06, 0x3a2e24); F.box(-.8, 0, 0, .08, .42, .5, 0x151515); F.box(.8, 0, 0, .08, .42, .5, 0x151515); F.at(); }
+  else if (k < .84) { F.at(x, .18, z, ry); F.box(0, 0, 0, 2.6, 2.3, 1.3, 0x1c2a22); for (let q = -1; q <= 1; q++) F.box(q * .7, .5, .75, .5, .5, .1, pk(BOOK)); F.box(-1.6, 0, .3, .5, .9, .5, 0x3a2e24); F.box(0, 2.3, .2, 2.9, .12, 1.9, 0x252528); F.box(0, .9, .68, 2.3, 1.1, .05, 0x0a0c10); NE.at(x, .18, z, ry); NE.box(0, 2.1, .7, 1.2, .1, .04, COL.y.hex); NE.at(); bulb('Newsstand', F.w(0, 2.15, .76), F.w(0, 1.8, 1.5), { size: 2, lum: 14, r: .05, c: 'y' }); F.at(); }
+  else if (k < .93) { F.at(x, .18, z, ry); for (let i = -2; i <= 2; i++) { F.box(i * .55, 0, 0, .05, .8, .05, 0x3a3a3c); } F.box(0, .8, 0, 2.3, .05, .05, 0x3a3a3c); if (ch(.6)) { const g = F, s = [g.ox, g.oy, g.oz]; g.box(.3, 0, .5, .05, .62, .62, 0x080808, .3); g.box(.3, 0, -.45, .05, .62, .62, 0x080808, .3); g.box(.3, .45, 0, .05, .07, .95, 0x4a2a22, .3); } F.at(); }
   else { F.at(x, .18, z, ry); F.box(-1.6, 0, 0, .08, 2.5, .08, 0x26282c); F.box(1.6, 0, 0, .08, 2.5, .08, 0x26282c); F.box(0, 2.5, .2, 3.6, .1, 1.5, 0x26282c); F.box(0, .3, -.3, 3.2, 1.9, .04, 0x10141a); F.box(0, .45, .1, 2.4, .06, .4, 0x3a2e24); F.at(); for (let i = ri(0, 3); i--;) human(x + (along ? rr(.3, .8) : rr(-1.3, 1.3)), .18, z + (along ? rr(-1.3, 1.3) : rr(.3, .8)), rr(0, 6.28)); }
 }
 function subway(x, z) {
@@ -501,8 +502,98 @@ function furniture(bx, bz, skipProps) {
     } else {
       const x = nx < 0 ? bx + .9 : bx + BW - .9;
       lamp(x, bz + BD / 2, nx, 0); if (ch(.8)) tree(x, bz + 8); if (!skipProps && ch(.7)) prop(x, bz + 22, 1);
+      if (!skipProps && ch(.55)) { const vx = nx < 0 ? bx + 3.05 : bx + BW - 3.05, ry = nx < 0 ? -Math.PI / 2 : Math.PI / 2; vending(vx, bz + 11, ry); if (ch(.5)) vending(vx, bz + 12.1, ry); }
     }
   }
+}
+
+/* ---------- kerbside: meters, accessible bays, loading zones, food trucks, vending machines ---------- */
+function parkCar(x, z, ry, y = 0, lite = false) { const t = lite ? 'lite' : carType(); if (t === 'bus' || t === 'truck') return; F.at(x, y, z, ry); carInto(F, t, carCol(lite ? 'sedan' : t)); F.at(); }
+function accessMark(x, y, z, alongX) {   // blue bay with a white seated figure
+  const L = 5.2, Wd = 2.1; MK.flat(x, y, z, alongX ? L : Wd, alongX ? Wd : L, 0x1d47a0);
+  MK.flat(x, y + .004, z + .25, .5, .5, 0xdadada); MK.flat(x, y + .004, z - .25, .28, .28, 0xdadada); MK.flat(x + .3, y + .004, z + .45, .5, .16, 0xdadada);
+}
+function foodTruck(x, z, ry, kx, kz) {
+  const sg = Math.sign(kx * Math.cos(ry) - kz * Math.sin(ry)) || 1, col = pk([0x8a3a2a, 0x2a5a6a, 0x8a7a34, 0x4a6a3a, 0x6a6a70]);
+  F.at(x, 0, z, ry); NE.at(x, 0, z, ry);
+  for (const a of [-1, 1]) for (const b of [-1.8, 1.9]) F.box(a * .95, 0, b, .24, .8, .8, 0x070707);
+  F.box(0, .45, .3, 2.15, 2.35, 5.2, col); F.box(0, .45, -2.9, 2.05, 1.6, 1.3, col); F.box(0, 1.3, -3.56, 1.8, .7, .05, 0x05070a);
+  F.box(sg * 1.09, 1.25, .5, .05, .95, 2.4, 0x05070a); F.box(sg * 1.3, 1.15, .5, .45, .06, 2.4, 0x9a9ea8); F.box(sg * 1.75, 2.45, .5, 1.4, .07, 2.7, pk([0xb8b0a0, 0x8a2a22, 0x2a4a6a]));
+  F.box(sg * 1.09, 1.3, -1.4, .05, .9, .7, 0x1a1a1a); F.cyl(0, 2.8, 1.6, .25, .2, .35, 0x3a3a3a, 6); F.box(0, 2.8, -.4, 1.2, .25, .8, 0x4a4c50);
+  NE.box(sg * 1.1, 2.55, .5, .05, .14, 2.4, COL.y.hex);
+  bulb('Food truck', F.w(sg * 1.7, 2.3, .5), F.w(sg * 2.5, 1.9, .5), { size: 2.2, lum: 26, r: .09, c: 'y' });
+  const q = F.w(sg * 2.2, .2, .5), people = []; for (let k = ri(0, 3); k--;) people.push(F.w(sg * (2.1 + k * .15), .18, .2 + k * .8));
+  F.at(); NE.at(); pool(q[0], q[1], q[2], 4, .5, 'y'); for (const h of people) human(h[0], h[1], h[2], Math.atan2(x - h[0], z - h[2]));
+}
+function vending(x, z, ry) {
+  F.at(x, .18, z, ry); NE.at(x, .18, z, ry);
+  F.box(0, 0, 0, 1, 1.95, .8, pk([0x8a2a22, 0x22408a, 0x2a2c30])); F.box(.3, .3, .41, .25, .5, .02, 0x101010); F.box(-.1, .1, .41, .5, .14, .02, 0x050505);
+  NE.box(-.1, .7, .41, .56, 1.05, .03, COL.c.hex);
+  bulb('Vending machine', F.w(-.1, 1.8, .46), F.w(-.1, 1.5, 1.3), { size: 1.8, lum: 16, r: .06, c: 'c' });
+  const q = F.w(0, .05, 1.2); F.at(); NE.at(); pool(q[0], q[1], q[2], 3, .45, 'c');
+}
+/* one kerb parking bay; (kx, kz) points at the kerb */
+function bay(x, z, ry, kx, kz) {
+  const k = R(), ax_ = !kx;   // ax_: bay runs along x
+  if (ch(.45)) { const mx = x + kx * 1.3, mz = z + kz * 1.3; F.box(mx, .18, mz, .06, 1.05, .06, 0x2a2a2e); F.box(mx, 1.23, mz, .16, .26, .12, 0x3a3e46); }
+  if (k < .05) {
+    accessMark(x, .03, z, ax_); const sx = x + kx * 1.45 + (ax_ ? 2.4 : 0), sz_ = z + kz * 1.45 + (ax_ ? 0 : 2.4);
+    F.box(sx, .18, sz_, .06, 2.3, .06, 0x2a2a2e); F.box(sx, 1.9, sz_, ax_ ? .5 : .04, .6, ax_ ? .04 : .5, 0x1d47a0); F.box(sx, 2.05, sz_, ax_ ? .2 : .06, .2, ax_ ? .06 : .2, 0xdadada);
+    if (ch(.5)) parkCar(x, z, ry);
+  } else if (k < .085) foodTruck(x, z, ry, kx, kz);
+  else if (k < .125) { for (let i = -2; i <= 2; i++) MK.flat(x + (ax_ ? i : 0), .03, z + (ax_ ? 0 : i), ax_ ? .14 : 1.8, ax_ ? 1.8 : .14, 0x8a7a1a); MK.flat(x - kx * .95, .03, z - kz * .95, ax_ ? 5 : .14, ax_ ? .14 : 5, 0x8a7a1a); }
+  else if (k < .7) parkCar(x, z, ry);
+}
+/* a glowing P, drawn in the current local frame */
+function Psign(lx, ly, lz) {
+  const B = COL.b.hex; F.box(lx, ly, lz, 1.9, 2.3, .2, 0x0b0b0d);
+  NE.box(lx - .45, ly + .3, lz + .12, .22, 1.7, .05, B); NE.box(lx + .05, ly + 1.78, lz + .12, .8, .22, .05, B); NE.box(lx + .05, ly + 1.05, lz + .12, .8, .22, .05, B); NE.box(lx + .36, ly + 1.05, lz + .12, .22, .95, .05, B);
+  bulb('Parking sign', F.w(lx, ly + 2.45, lz + .15), F.w(lx, ly + 1.2, lz + 1.6), { size: 3, lum: 24, r: .07, c: 'b' });
+}
+/* layout 1: open-deck ramp garage */
+function garage(x0, z0, w, d, lev) {
+  const cx = x0 + w / 2, cz = z0 + d / 2, FH = 3, C = 0x55585c;
+  for (let f = 0; f <= lev; f++) {
+    const y = .18 + f * FH;
+    if (f > 0) { F.box(cx, y - .3, cz, w, .3, d, 0x4a4c50); F.ceil(cx, y - .3, cz, w, d, 0x2e3034); occ.push([x0, y - .3, z0, x0 + w, y, z0 + d]);
+      F.box(cx, y, z0 + .1, w, 1, .2, C); F.box(cx, y, z0 + d - .1, w, 1, .2, C); F.box(x0 + .1, y, cz, .2, 1, d, C); F.box(x0 + w - .1, y, cz, .2, 1, d, C); }
+    if (f < lev) {
+      for (let x = x0 + .3; x <= x0 + w - .2; x += (w - .6) / Math.max(2, Math.round(w / 5.5))) for (const z of [z0 + .3, cz, z0 + d - .3]) F.box(x, y, z, .45, FH - .3, .45, 0x44464a);
+      for (let s = 0; s < 8; s++) { const up = f % 2 ? 7 - s : s; F.box(x0 + w - 2.2, y + up * FH / 8 - .08, z0 + 2.5 + (s + .5) * (d - 5) / 8, 3.2, .16, (d - 5) / 8 + .05, 0x3e4044); }
+      for (const sx of [-1, 1]) { const lx = cx + sx * w / 4 - 1.5; F.box(lx, y + FH - .42, cz, .9, .08, .25, 0x101012); bulb('Garage light', [lx, y + FH - .5, cz], [lx, y + FH - 1.1, cz], { size: 1.9, lum: 30, r: .1, c: 'c' }); pool(lx, y + .03, cz, 5, .4, 'c'); }
+    } else for (const sx of [-1, 1]) { const lx = cx + sx * w / 4; F.cyl(lx, y, cz, .08, .06, 4, 0x222224, 6); bulb('Garage light', [lx, y + 4.1, cz], [lx, y + 4.6, cz], { size: 2.2, lum: 30, r: .12, c: 'c' }); pool(lx, y + .03, cz, 6, .4, 'c'); }
+    for (let x = x0 + 1.8; x < x0 + w - 4.6; x += 2.7) for (const sd of [-1, 1]) {
+      const z = cz + sd * (d / 2 - 2.9); F.box(x - 1.35, y, z, .08, .02, 4.6, PAINT);
+      if (f === 0 && x < x0 + 2 && sd < 0) { F.box(x, y + .005, z, 2.4, .02, 4.6, 0x1d47a0); F.box(x, y + .01, z, .5, .02, .5, 0xdadada); }
+      else if (ch(.62)) parkCar(x, z, sd > 0 ? Math.PI : 0, y, true);
+    }
+  }
+  F.box(x0 + 1.4, .18, z0 + 1.6, 1.2, 2.2, 1.2, 0x3a4048); F.box(x0 + 1.4, 1.2, z0 + .98, .9, .8, .04, 0x0a0c10); F.box(x0 + 3.8, 1.15, z0 + .5, 3.2, .09, .09, 0xc8c8c8);
+  frame(cx, .18, z0, yawOf(0, -1)); Psign(0, FH + .2, .15); frame(); frame(cx, .18, z0 + d, yawOf(0, 1)); Psign(0, FH + .2, .15); frame();
+}
+/* layout 2: surface lot and layout 3: mechanical car stacker. Local frame: +z = street, interior z in [-11.5, 0] */
+function lot(x0, z0, w, row) {
+  const nz = row ? 1 : -1, fz = row ? z0 + 11.5 : z0, cars = []; frame(x0 + w / 2, .18, fz, yawOf(0, nz)); const hw = w / 2;
+  F.box(0, 0, -5.75, w, .03, 11.5, 0x202024); F.box(-hw + .05, 0, -5.75, .1, 1.3, 11.5, 0x2a2c30); F.box(hw - .05, 0, -5.75, .1, 1.3, 11.5, 0x2a2c30); F.box(0, 0, -11.45, w, 1.3, .1, 0x2a2c30);
+  let first = true;
+  for (let x = -hw + 1.6; x < hw - 1.2; x += 2.7) { F.box(x - 1.35, .03, -8.6, .08, .02, 5, PAINT);
+    if (first) { F.box(x, .034, -8.6, 2.4, .02, 5, 0x1d47a0); F.box(x, .04, -8.6, .5, .02, .5, 0xdadada); F.box(x, 0, -11.2, .06, 2.2, .06, 0x2a2a2e); F.box(x, 1.7, -11.2, .5, .6, .04, 0x1d47a0); first = false; if (ch(.4)) cars.push(F.w(x, 0, -8.6)); }
+    else if (ch(.65)) cars.push(F.w(x, 0, -8.6)); }
+  F.box(hw - 1, 0, -1.1, 1.1, 2.2, 1.1, 0x3a4048); F.box(hw - 1, 1.1, -.52, .8, .8, .04, 0x0a0c10); F.box(hw - 3.4, 1.1, -.4, 3.6, .09, .09, 0xc8c8c8);
+  F.cyl(-hw + .7, 0, -.9, .1, .07, 6, 0x222224, 6); F.box(-hw + .7, 6, -1.5, .5, .12, 1.3, 0x1a1a1c);
+  bulb('Lot lamp', F.w(-hw + .7, 5.9, -2), F.w(-hw + .7, 5.4, -2), { size: 2.6, lum: 50, r: .14, c: 'w' }); const q = F.w(-hw + .7, .06, -2);
+  Psign(hw - 1, 2.4, -1.1); frame(); pool(q[0], q[1], q[2], 9, .5, 'w');
+  for (const c of cars) parkCar(c[0], c[2], yawOf(0, nz), c[1]);
+}
+function stacker(x0, z0, w, row) {
+  const nz = row ? 1 : -1, fz = row ? z0 + 11.5 : z0, cars = [], LV = 6, LH = 2.25, H = LV * LH + .4; frame(x0 + w / 2, .18, fz, yawOf(0, nz)); const hw = w / 2, n = Math.max(1, Math.floor((w - .8) / 2.7));
+  for (const a of [-1, 1]) for (const zz of [-.4, -6.2]) F.box(a * (hw - .25), 0, zz, .3, H, .3, 0x5a5e66);
+  for (let k = 1; k < n; k++) F.box(-hw + .4 + k * (w - .8) / n, 0, -.4, .14, H, .14, 0x5a5e66);
+  for (let L = 0; L <= LV; L++) { if (L) F.box(0, L * LH - .1, -3.3, w - .5, .1, 5.9, 0x3a3e46); F.box(0, L * LH + .5 > H ? H - .2 : L * LH + (L ? 0 : H - .2), -.4, w - .3, .2, .3, 0x5a5e66);
+    if (L < LV) for (let k = 0; k < n; k++) if (ch(.68)) cars.push(F.w(-hw + .4 + (k + .5) * (w - .8) / n, L * LH + (L ? 0 : .02), -3.3)); }
+  F.box(0, 0, -9, w - .3, H, 5, 0x3a3c42); const a = F.w(-hw + .15, 0, -11.5), b = F.w(hw - .15, H, -6.5); occ.push([Math.min(a[0], b[0]), a[1], Math.min(a[2], b[2]), Math.max(a[0], b[0]), b[1], Math.max(a[2], b[2])]);
+  Psign(0, H + .1, -.4); frame();
+  for (const c of cars) parkCar(c[0], c[2], yawOf(0, nz), c[1], true);
 }
 
 /* ---------- special blocks ---------- */
@@ -569,13 +660,15 @@ for (let i = 0; i < NB; i++) for (let j = 0; j < NB; j++) {
     const rem = 25 - cell; let wc;
     if (rem >= 7 && ch(.1 + .62 * c)) {
       wc = ri(7, 10); if (rem - wc < 3) wc = rem;
+      if (ch(.08)) garage(X0 + cell * 2.6, Z0, wc * 2.6, 23, ri(4, 6)); else
       tower(X0 + cell * 2.6, Z0, wc * 2.6, 23, Math.min(60, Math.round(20 + c * rr(14, 42) + rr(0, 8))));
     } else {
       wc = ri(3, 6); if (rem - wc < 3) wc = rem;
       const x0 = X0 + cell * 2.6, w = wc * 2.6, first = cell === 0, last = cell + wc === 25;
       for (const row of [0, 1]) {
         const z0 = Z0 + row * 11.5, nz = row ? 1 : -1;
-        if (ch(.045)) { // empty lot: little yard
+        const e_ = R(); if (e_ < .04) { lot(x0, z0, w, row); continue; } if (e_ < .065 && w <= 13.5) { stacker(x0, z0, w, row); continue; }
+        if (e_ < .095) { // empty lot: little yard
           F.box(x0 + w / 2, .18, z0 + 5.75, w, .04, 11.5, 0x1c241c); for (let k = 3; k--;) tree(x0 + rr(1.5, w - 1.5), z0 + rr(2, 9.5));
           F.box(x0 + w / 2, .18, row ? z0 + 11.4 : z0 + .1, w, 1.4, .06, 0x151515); for (let k = ri(1, 3); k--;) human(x0 + rr(1, w - 1), .22, z0 + rr(2, 9), rr(0, 6.28));
           continue;
@@ -603,7 +696,7 @@ for (let i = 0; i <= NB; i++) {
   for (let z = -LZ; z < LZ; z += 9) { let ok = true; for (let j = 0; j <= NB; j++) if (Math.abs(z + 1.5 - sz(j)) < 10) ok = false; if (ok) MK.flat(x, .03, z + 1.5, .16, 3, PAINT); }
   for (let j = 0; j < NB; j++) for (const s of [-1, 1]) {
     MK.flat(x + s * 4, .03, blockZ(j) + BD / 2, .1, BD - 10, 0x55554f);
-    for (let z = blockZ(j) + 6; z < blockZ(j) + BD - 5; z += 5.9) if (ch(.62)) { const t = carType(); if (t === 'bus') continue; F.at(x + s * 5, 0, z, aDir(i) > 0 ? Math.PI : 0); carInto(F, t, carCol(t)); F.at(); }
+    for (let z = blockZ(j) + 6; z < blockZ(j) + BD - 5; z += 5.9) bay(x + s * 5, z, aDir(i) > 0 ? Math.PI : 0, s, 0);
   }
   for (const s of [-1, 1]) { // bridge
     const zc = s * (HZ + 5 + EXT / 2);
@@ -615,7 +708,7 @@ for (let j = 0; j <= NB; j++) {
   const z = sz(j);
   for (let i = 0; i < NB; i++) for (const s of [-1, 1]) {
     MK.flat(blockX(i) + BW / 2, .03, z + s * 2, BW - 12, .1, 0x55554f);
-    for (let x = blockX(i) + 8; x < blockX(i) + BW - 7; x += 5.9) if (ch(.62)) { const t = carType(); if (t === 'bus' || t === 'truck') continue; F.at(x, 0, z + s * 3, -sDir(j) * Math.PI / 2); carInto(F, t, carCol(t)); F.at(); }
+    for (let x = blockX(i) + 8; x < blockX(i) + BW - 7; x += 5.9) bay(x, z + s * 3, -sDir(j) * Math.PI / 2, 0, s);
   }
   for (const s of [-1, 1]) {
     const xc = s * (HX + 5 + EXT / 2);
@@ -917,14 +1010,16 @@ let got = 0;
 const NBU = bulbs.length, NALL = NBU + gems.length;
 const gPos = new Float32Array(NALL * 3), gSize = new Float32Array(NALL), gInt = new Float32Array(NALL), gCol = new Float32Array(NALL * 3);
 const glowGeo = new THREE.BufferGeometry();
-glowGeo.setAttribute('position', new THREE.BufferAttribute(gPos, 3)); glowGeo.setAttribute('size', new THREE.BufferAttribute(gSize, 1)); glowGeo.setAttribute('inten', new THREE.BufferAttribute(gInt, 1)); glowGeo.setAttribute('col', new THREE.BufferAttribute(gCol, 3));
+glowGeo.setAttribute('position', new THREE.BufferAttribute(gPos, 3)); glowGeo.setAttribute('size', new THREE.BufferAttribute(gSize, 1)); glowGeo.setAttribute('inten', new THREE.BufferAttribute(gInt, 1)); const gRc = new Float32Array(NALL).fill(1); glowGeo.setAttribute('rc', new THREE.BufferAttribute(gRc, 1)); glowGeo.setAttribute('col', new THREE.BufferAttribute(gCol, 3));
 bulbs.forEach(b => gCol.set(COL[b.c].rgb, b.i * 3)); gems.forEach(g => gCol.set(COL.p.rgb, (NBU + g.k) * 3));
 const glowMat = new THREE.ShaderMaterial({
-  uniforms: { uScale: { value: 1 }, uMin: { value: 3 * PR } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  vertexShader: `attribute float size; attribute float inten; attribute vec3 col; uniform float uScale; uniform float uMin; varying float vI; varying vec3 vC;
+  uniforms: { uScale: { value: 1 }, uMin: { value: 3 * PR }, uAsp: { value: new THREE.Vector2(1, 1) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: `attribute float size; attribute float inten; attribute float rc; attribute vec3 col; uniform float uScale; uniform float uMin; uniform vec2 uAsp; varying float vI; varying vec3 vC;
     void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mv; float d = -mv.z; vC = col;
       float px = size * uScale / max(d, .01); float f = exp(-d*d*0.0000009);
-      vI = inten * f * (px < uMin ? max(px/uMin, .35) : 1.0); gl_PointSize = clamp(px, uMin, 420.0); }`,
+      float cf = 1.0 - smoothstep(.12, .5, length(gl_Position.xy / gl_Position.w * .5 * uAsp));   // 1 in the middle of the screen
+      vI = inten * f * (px < uMin ? max(px/uMin, .35) : 1.0) * (rc > .5 ? 1.0 + 1.1 * cf : .5);
+      gl_PointSize = clamp(px * (1.0 + .55 * rc * cf), uMin * (1.0 + .8 * rc * cf), 420.0); }`,
   fragmentShader: `varying float vI; varying vec3 vC; void main(){ float d = length(gl_PointCoord - .5) * 2.0; if (d > 1.0) discard;
       float h = pow(1.0 - d, 2.6), c = smoothstep(.34, .0, d);
       gl_FragColor = vec4(vC * h * .95 + mix(vC, vec3(1.0), .3) * c * .8, 1.0) * vI; }`
@@ -935,6 +1030,15 @@ const dyn = bulbs.filter(b => b.par), _m = new THREE.Matrix4(), _c = new THREE.C
 function setBall(b) { _m.makeScale(b.r, b.r, b.r).setPosition(b.pos); ballMesh.setMatrixAt(b.i, _m); gPos[b.i * 3] = b.pos.x; gPos[b.i * 3 + 1] = b.pos.y; gPos[b.i * 3 + 2] = b.pos.z; }
 bulbs.forEach(setBall);
 const KINDS = [...new Set(bulbs.map(b => b.kind))];
+/* you can only fly to the REACHN nearest lit bulbs: the count sets the distance */
+const REACHN = 90, _rd = new Float32Array(NBU); let reachT = 0, reachD = 0;
+function stepReach(dt) {
+  if ((reachT -= dt) > 0) return; reachT = .2; const p = trans ? cur.eye : camera.position; let n = 0;
+  for (let i = 0; i < NBU; i++) { const b = bulbs[i]; b.d2 = b.pos.distanceToSquared(p); if (b !== cur && (b.lit > .1 || b.blink)) _rd[n++] = b.d2; }
+  const arr = _rd.subarray(0, n); arr.sort(); const lim = n > REACHN ? arr[REACHN - 1] : 1e12; reachD = Math.sqrt(Math.min(lim, 1e8));
+  for (let i = 0; i < NBU; i++) { const b = bulbs[i]; b.reach = b.d2 <= lim; gRc[i] = b.reach ? 1 : 0; }
+  glowGeo.attributes.rc.needsUpdate = true;
+}
 const lights = []; for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xffffff, 0, 55, 2); scene.add(l); lights.push(l); }
 
 let cur = null, trans = null, yaw = 0, pitch = 0, fov = 68, jumps = 0, follow = null;
@@ -982,7 +1086,7 @@ function stepLights() {
 function pick(px, py, thr) {
   const W = innerWidth, H = innerHeight, cand = [], cp = camera.position;
   for (let i = 0; i < NBU; i++) {
-    const b = bulbs[i]; if (b === cur || (b.lit < .1 && !b.blink)) continue;
+    const b = bulbs[i]; if (b === cur || !b.reach || (b.lit < .1 && !b.blink)) continue;
     _v.copy(b.pos).project(camera); if (_v.z > 1 || _v.z < -1) continue;
     const sx = (_v.x + 1) * W / 2, sy = (1 - _v.y) * H / 2, d = Math.hypot(sx - px, sy - py);
     if (d > (b.nav ? thr * 1.7 : thr)) continue; const dist = b.pos.distanceTo(cp); if (dist > 1500 || dist < .5) continue;
@@ -1014,7 +1118,7 @@ function collect(h) {
 function hop() {
   if (trans) return; const cp = camera.position, dx = -Math.sin(yaw), dz = -Math.cos(yaw); let best = null, bs = 1e9, alt = null, as = 1e9;
   for (const b of bulbs) {
-    if (!b.nav || b === cur) continue; const vx = b.pos.x - cp.x, vz = b.pos.z - cp.z, d = Math.hypot(vx, vz); if (d < 7 || d > 220) continue;
+    if (!b.nav || b === cur || !b.reach) continue; const vx = b.pos.x - cp.x, vz = b.pos.z - cp.z, d = Math.hypot(vx, vz); if (d < 7 || d > 220) continue;
     const c = (vx * dx + vz * dz) / d; if (c < .82) continue; const sc = d * (1 + (1 - c) * 8);
     if (sc < as) { as = sc; alt = b; } if (sc < bs && !blocked(cp, b.pos)) { bs = sc; best = b; }
   }
@@ -1032,7 +1136,7 @@ function hud() {
   const hd = DIRS[((Math.round(Math.atan2(-Math.sin(yaw), Math.cos(yaw)) / (Math.PI / 4)) % 8) + 8) % 8];
   const hh = clock | 0, mm = (clock % 1) * 60 | 0, ph = clock < 5.5 ? 'night' : clock < 8 ? 'dawn' : clock < 12 ? 'morning' : clock < 17.5 ? 'day' : clock < 20 ? 'dusk' : 'night';
   const fa = follow, head = fa ? `<b>${fa.name}</b> · ${fa.job}<br>${stat(fa)}<br>hunger ${meter(fa.hunger)} · energy ${meter(fa.energy)}<br>lives st ${fa.home.bj + 1} ave ${fa.home.bi + 1} · works st ${fa.work.bj + 1} ave ${fa.work.bi + 1}<br>click a light to leave<br>` : `<b>${cur.kind}</b><br>`;
-  const txt = head + `${hh < 10 ? '0' : ''}${hh}:${mm < 10 ? '0' : ''}${mm} ${ph} · ${pop.out} walking · ${pop.asleep} asleep<br>st ${st} · ave ${av} · ${hd}<br><u>◆ ${got}/${gems.length}</u> · lights ${seen}/${NBU}`;
+  const txt = head + `${hh < 10 ? '0' : ''}${hh}:${mm < 10 ? '0' : ''}${mm} ${ph} · ${pop.out} walking · ${pop.asleep} asleep<br>st ${st} · ave ${av} · ${hd}<br><u>◆ ${got}/${gems.length}</u> · lights ${seen}/${NBU} · reach ${reachD | 0} m`;
   if (txt !== hudTxt) info.innerHTML = hudTxt = txt;
   if (got === gems.length && gems.length) { hint.textContent = `all ${got} purple lights found`; hint.style.opacity = .9; }
 }
@@ -1043,7 +1147,7 @@ function jump(b, instant) {
   cur = b; b.seen = true; jumps++;
   const fx = b.eye.x - b.pos.x, fz = b.eye.z - b.pos.z; let y1 = yaw, p1 = pitch;
   if (Math.hypot(fx, fz) > .25) { y1 = Math.atan2(-fx, -fz); y1 = yaw + Math.atan2(Math.sin(y1 - yaw), Math.cos(y1 - yaw)); p1 = pitch * .3; }
-  trans = instant ? null : { k: 0, t: 0, ph: Math.random() * 6.283, T: clamp(1.1 + dist / 260, 1.3, 3.4), from, y0: yaw, p0: pitch, y1, p1, arc: Math.min(40, dist * .1) };
+  trans = instant ? null : { k: 0, t: 0, ph: Math.random() * 6.283, T: clamp(.7 + dist / 70, .8, 2.6), from, y0: yaw, p0: pitch, y1, p1, arc: Math.min(5, dist * .04) };
   if (instant) { yaw = y1; pitch = p1; }
   hud(); if (jumps > 2) hint.style.opacity = 0;
 }
@@ -1085,24 +1189,11 @@ const meter = v => '▮'.repeat(Math.round(v * 8)) + '▯'.repeat(8 - Math.round
 const _dir = new THREE.Vector3(), _side = new THREE.Vector3(), _up = new THREE.Vector3(), _base = new THREE.Vector3();
 function stepCamera(dt) {
   let vy = yaw, vp = pitch, roll = 0;
-  if (trans) { // moth flight: fluttering, wandering line that spirals into the light
-    const tr = trans; tr.k = Math.min(1, tr.k + dt / tr.T); tr.t += dt;
-    const k = tr.k, e = k * k * (3 - 2 * k), env = Math.sin(Math.PI * e), t = tr.t, ph = tr.ph;
-    _base.lerpVectors(tr.from, cur.eye, e); _base.y += env * tr.arc;
-    _dir.subVectors(cur.eye, tr.from); const dist = _dir.length() || 1; _dir.divideScalar(dist);
-    _side.set(-_dir.z, 0, _dir.x); if (_side.lengthSq() < 1e-4) _side.set(1, 0, 0); _side.normalize(); _up.crossVectors(_side, _dir);
-    const amp = Math.min(3.2, dist * .07), flap = Math.sin(t * 21 + ph);
-    let sx = (Math.sin(t * 5.1 + ph) + .6 * Math.sin(t * 8.7 + ph * 2)) * amp * env;          // wander
-    let sy = (.7 * Math.sin(t * 6.3 + ph * 3) + .22 * flap) * amp * env;                       // bob + wingbeat
-    const sp = Math.max(0, (e - .5) / .5), sr = Math.min(4, dist * .12) * sp * (1 - e) * 4, sa = ph + (1 - e) * 13; // spiral in
-    sx += Math.cos(sa) * sr; sy += Math.sin(sa) * sr;
-    camera.position.copy(_base).addScaledVector(_side, sx).addScaledVector(_up, sy);
-    yaw = tr.y0 + (tr.y1 - tr.y0) * e; pitch = tr.p0 + (tr.p1 - tr.p0) * e;
-    // drawn to the light: keep turning toward it mid-flight
-    const lx = cur.pos.x - camera.position.x, ly = cur.pos.y - camera.position.y, lz = cur.pos.z - camera.position.z, lw = Math.min(1, env * 1.3) * (1 - sp * sp) * .9;
-    const ty = Math.atan2(-lx, -lz), tp = Math.atan2(ly, Math.hypot(lx, lz));
-    vy = yaw + Math.atan2(Math.sin(ty - yaw), Math.cos(ty - yaw)) * lw; vp = pitch + (tp - pitch) * lw;
-    roll = (Math.sin(t * 5.1 + ph) * .1 + flap * .025 + Math.cos(sa) * sp * (1 - e) * .5) * Math.min(1, env * 2);
+  if (trans) { // calm glide: straight line, level horizon, slow ease in and out, the view only turns if it has to
+    const tr = trans; tr.k = Math.min(1, tr.k + dt / tr.T);
+    const k = tr.k, e = k * k * k * (k * (k * 6 - 15) + 10);
+    camera.position.lerpVectors(tr.from, cur.eye, e); camera.position.y += Math.sin(Math.PI * e) * tr.arc;
+    yaw = tr.y0 + (tr.y1 - tr.y0) * e; pitch = tr.p0 + (tr.p1 - tr.p0) * e; vy = yaw; vp = pitch;
     if (k >= 1) trans = null;
   } else if (follow) followCam(dt); else camera.position.copy(cur.eye);
   if (!follow || trans) camera.rotation.set(vp, vy, roll);
@@ -1142,13 +1233,13 @@ const postMat = new THREE.ShaderMaterial({
         c = grade(c); float lum = max(c.r, max(c.g, c.b));
         float cs = 13.0 * pr; vec2 cell = floor(gl_FragCoord.xy / cs), cuv = fract(gl_FragCoord.xy / cs); float rows = res.y / cs;
         float sp = .1 + .3 * h1(vec2(cell.x, 3.0)), head = fract(time * sp + h1(vec2(cell.x, 7.0))) * rows * 1.7, dist = head - (rows - cell.y);
-        float trail = dist > 0.0 ? exp(-dist * .17) : 0.0, hd = (dist > 0.0 && dist < 1.0) ? 1.0 : 0.0;
+        float trail = dist > 0.0 ? exp(-dist * .5) : 0.0, hd = (dist > 0.0 && dist < 1.0) ? 1.0 : 0.0;
         float gi = floor(h1(cell + floor(time * (1.5 + 4.0 * h1(cell)))) * 64.0);
         float gl = texture2D(tG, (vec2(mod(gi, 8.0), floor(gi / 8.0)) + cuv) / 8.0).r * trail;
         vec3 rc = mix(vec3(.12, .42, 1.0), vec3(1.0, .1, .07), step(.8, h1(vec2(cell.x, 11.0)))); rc = mix(rc, vec3(.85, .92, 1.0), hd * .7);
         c = max(c - .010, 0.0) * 1.05; c = pow(c, vec3(1.14));
         c = pow(c, vec3(1.0 / 2.2)); c = max(c - .035, 0.0) * 1.05; c = mix(sky, c, a);
-        c += rc * gl * (.045 + .2 * (1.0 - smoothstep(0.0, .16, max(c.r, max(c.g, c.b)))));
+        c += rc * gl * smoothstep(.47, .68, length(d * res / min(res.x, res.y))) * (.07 + .22 * (1.0 - smoothstep(0.0, .16, max(c.r, max(c.g, c.b)))));
         c *= .80 + .20 * sin(gl_FragCoord.y / pr * 2.0944);
         float m = mod(gl_FragCoord.x / pr, 3.0); c *= vec3(.9) + .12 * vec3(step(m, 1.0), step(1.0, m) * step(m, 2.0), step(2.0, m));
         c *= clamp(1.0 - dot(d, d) * 1.2, 0.0, 1.0);
@@ -1189,7 +1280,7 @@ const postMat = new THREE.ShaderMaterial({
 });
 const postScene = new THREE.Scene(), postCam = new THREE.Camera(); postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat)); postScene.children[0].frustumCulled = false;
 { let k = 0; try { k = Math.max(0, STYLES.findIndex(S => S.id === localStorage.getItem('rl-style'))); } catch (e) {} setStyle(k); document.getElementById('style').onclick = () => setStyle(styleI + 1); }
-function setScale() { glowMat.uniforms.uScale.value = innerHeight * PR / (2 * Math.tan(fov * Math.PI / 360)); }
+function setScale() { glowMat.uniforms.uScale.value = innerHeight * PR / (2 * Math.tan(fov * Math.PI / 360)); const m = Math.min(innerWidth, innerHeight); glowMat.uniforms.uAsp.value.set(innerWidth / m, innerHeight / m); }
 function resize() { renderer.setSize(innerWidth, innerHeight); rt.setSize(innerWidth * PR | 0, innerHeight * PR | 0); postMat.uniforms.res.value.set(innerWidth * PR, innerHeight * PR); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); setScale(); }
 addEventListener('resize', resize); resize();
 
@@ -1211,7 +1302,7 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey) fov =
 const keys = new Set();
 addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'Space' || e.code === 'KeyR') { e.preventDefault(); randomJump(); } if (e.code === 'KeyF' || e.code === 'Enter') hop(); if (e.code === 'KeyV') setStyle(styleI + 1); if (e.code === 'Escape' && follow) { const b = cur; jump(b); } });
 addEventListener('keyup', e => keys.delete(e.code));
-function randomJump() { if (trans) return; for (let i = 0; i < 50; i++) { const b = bulbs[Math.random() * NBU | 0]; if (b !== cur && (b.lit > .1 || b.blink)) return jump(b); } }
+function randomJump() { if (trans) return; const c = bulbs.filter(b => b.reach && b !== cur && (b.lit > .1 || b.blink)); if (c.length) jump(c[Math.random() * c.length | 0]); }
 document.getElementById('rand').onclick = randomJump;
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -1230,7 +1321,7 @@ function tick(now) {
   if (keys.has('Equal') || keys.has('NumpadAdd')) fov = Math.max(16, fov * (1 - dt)); if (keys.has('Minus') || keys.has('NumpadSubtract')) fov = Math.min(95, fov * (1 + dt));
   for (let k = 0; k < timeScale; k++) { T += dt; stepTraffic(T, dt); }
   clock = (clock + dt * timeScale * 24 / DAY) % 24; for (const f of fliers) f(T, dt); stepAgents(T, dt * timeScale); stepDay();
-  scene.updateMatrixWorld(); stepBulbs(T); stepCamera(dt); camera.updateMatrixWorld(); stepLights();
+  scene.updateMatrixWorld(); stepBulbs(T); stepReach(dt); stepCamera(dt); camera.updateMatrixWorld(); stepLights();
   if (demo) { yaw += dt * .25; demoT -= dt; if (demoT <= 0 && !trans) { demoT = 2.2; const gh = pickGem(innerWidth / 2, innerHeight / 2, 2000); if (gh && gh.dist <= REACH) collect(gh); const h = pick(innerWidth * (.2 + Math.random() * .6), innerHeight * (.3 + Math.random() * .5), 400); h && !h.glass ? jump(h.b) : randomJump(); } }
   const gh = (mouse && !drag && !trans) ? pickGem(mouse[0], mouse[1], 34) : null;
   hover = gh || ((mouse && !drag && !trans) ? pick(mouse[0], mouse[1], 30) : null);
