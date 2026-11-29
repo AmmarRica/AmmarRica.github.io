@@ -77,6 +77,8 @@ navigation:
     url: /beer-pour/
   - title: Tilt Boy
     url: /tilt-boy/
+  - title: Red Light
+    url: /red-light/
 
 future: true
 
