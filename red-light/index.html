@@ -1262,7 +1262,7 @@ const KINDS = [...new Set(bulbs.map(b => b.kind))];
 /* you can only fly to the REACHN nearest lit bulbs: the count sets the distance */
 const REACHN = 36, _rd = new Float32Array(NBU), reachList = []; let reachT = 0, reachD = 0;
 function stepReach(dt) {
-  if ((reachT -= dt) > 0) return; reachT = .2; const p = trans ? cur.eye : camera.position; let n = 0;
+  if ((reachT -= dt) > 0) return; reachT = trans ? .1 : .2; const p = camera.position; let n = 0;
   for (let i = 0; i < NBU; i++) { const b = bulbs[i]; b.d2 = b.pos.distanceToSquared(p); if (b !== cur && (b.lit > .1 || b.blink)) _rd[n++] = b.d2; }
   const arr = _rd.subarray(0, n); arr.sort(); const N = FX.reach > 0 ? REACHN * 3 : REACHN, lim = n > N ? arr[N - 1] : 1e12; reachD = Math.sqrt(Math.min(lim, 1e8));
   reachList.length = 0; let far = 0;
@@ -1278,6 +1278,7 @@ const lights = []; for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(
 
 const COAST = 1; let still = COAST, flow = 0, pYaw = 0, pPitch = 0, pFov = 0;
 const FLY = 2;        // flight speed multiplier over the first slow pace (about 13 m/s)
+const queue = [];   // lights clicked while flying: flown to in order once you arrive
 let running = false, cur = null, trans = null, yaw = 0, pitch = 0, fov = 68, jumps = 0, follow = null;
 let hid = null;
 function stepBulbs(t) {
@@ -1481,14 +1482,24 @@ document.getElementById('spells').onclick = () => bookEl.classList.toggle('open'
 /* ---------- targeting overlay: a box on every light you can fly to, its colour letter, and a lead line from the centre ---------- */
 function drawVision() {
   const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2; vctx.setTransform(PR, 0, 0, PR, 0, 0); vctx.clearRect(0, 0, W, H);
-  if (trans || follow) return;
+  if (follow) return;
   const ink = styleI === 3 || styleI === 4 ? '0,0,0' : '255,255,255'; vctx.font = '700 10px ui-monospace, Menlo, Consolas, monospace'; vctx.textAlign = 'right'; vctx.textBaseline = 'top';
   vctx.strokeStyle = `rgba(${ink},.85)`; vctx.lineWidth = 1; vctx.beginPath(); vctx.moveTo(cx - 9, cy); vctx.lineTo(cx - 3, cy); vctx.moveTo(cx + 3, cy); vctx.lineTo(cx + 9, cy); vctx.moveTo(cx, cy - 9); vctx.lineTo(cx, cy - 3); vctx.moveTo(cx, cy + 3); vctx.lineTo(cx, cy + 9); vctx.stroke();
   // lead lines are only drawn to lights inside a square in the middle of the screen (corner ticks mark it)
   const zone = Math.min(W, H) * .3; vctx.strokeStyle = `rgba(${ink},.45)`; vctx.lineWidth = 1; vctx.beginPath();
   for (const a of [-1, 1]) for (const b of [-1, 1]) { const x = cx + a * zone, y = cy + b * zone; vctx.moveTo(x - a * 12, y); vctx.lineTo(x, y); vctx.lineTo(x, y - b * 12); }
   vctx.stroke();
+  if (trans) {   // where you are headed, then each queued stop in order, joined by the route
+    const stops = [cur, ...queue], pts = [];
+    stops.forEach((b, i) => { _v.copy(b.pos).project(camera); if (_v.z > 1 || _v.z < -1) { pts.push(null); return; } const sx = (_v.x + 1) * W / 2, sy = (1 - _v.y) * H / 2, h = 13; pts.push([sx, sy]);
+      vctx.strokeStyle = `rgba(${ink},1)`; vctx.lineWidth = 2; vctx.strokeRect(sx - h, sy - h, h * 2, h * 2); vctx.strokeRect(sx - h - 4, sy - h - 4, h * 2 + 8, h * 2 + 8);
+      vctx.fillStyle = `rgba(${ink},1)`; vctx.textAlign = 'left'; vctx.fillText(i ? String(i) : '▸', sx + h + 8, sy - 5); vctx.textAlign = 'right'; });
+    vctx.setLineDash([5, 5]); vctx.strokeStyle = `rgba(${ink},.8)`; vctx.lineWidth = 1.5; vctx.beginPath();
+    for (let i = 1; i < pts.length; i++) if (pts[i] && pts[i - 1]) { vctx.moveTo(pts[i - 1][0], pts[i - 1][1]); vctx.lineTo(pts[i][0], pts[i][1]); }
+    vctx.stroke(); vctx.setLineDash([]);
+  }
   for (const b of reachList) {
+    if (queue.includes(b)) continue;
     if (b.lit < .1 && !b.blink) continue; _v.copy(b.pos).project(camera); if (_v.z > 1 || _v.z < -1) continue;
     const sx = (_v.x + 1) * W / 2, sy = (1 - _v.y) * H / 2; if (sx < -20 || sx > W + 20 || sy < -20 || sy > H + 20) continue;
     const hot = hover && hover.b === b, sz = clamp(640 / Math.sqrt(b.d2 + 1), 10, 30) + (hot ? 6 : 0), h = sz / 2, x0 = sx - h, y0 = sy - h, x1 = sx + h, y1 = sy + h;
@@ -1540,7 +1551,7 @@ function jump(b, instant) {
 }
 /* third person: behind and above the person; when they talk, swing round to hold both in frame */
 const fo = { h: 0, yaw: 0, pit: 0, look: new THREE.Vector3() }, _fp = new THREE.Vector3(), _ft = new THREE.Vector3();
-function startFollow(a) { follow = a; trans = null; fo.h = a.yaw; fo.yaw = 0; fo.pit = 0; fo.look.set(a.x, 1.6, a.z); hint.style.opacity = 0; }
+function startFollow(a) { follow = a; trans = null; queue.length = 0; fo.h = a.yaw; fo.yaw = 0; fo.pit = 0; fo.look.set(a.x, 1.6, a.z); hint.style.opacity = 0; }
 function followCam(dt) {
   const a = follow, o = a.talk, ay = a.lie ? 1 : 1.55; let tx = a.x, tz = a.z;
   fo.h += Math.atan2(Math.sin(a.yaw - fo.h), Math.cos(a.yaw - fo.h)) * Math.min(1, dt * 2.2);
@@ -1706,7 +1717,8 @@ canvas.addEventListener('pointermove', e => {
   if (ptrs.size === 1) { if (!drag && Math.hypot(e.clientX - downX, e.clientY - downY) > 6) drag = true; if (drag) look(dx, dy); }
   else if (ptrs.size === 2) { const q = [...ptrs.values()], d = Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]); if (pinch > 1 && d > 1) fov = clamp(fov * pinch / d, 16, 95); pinch = d; }
 });
-const up = e => { if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); if (!drag && e.type === 'pointerup' && !trans) { const m = e.pointerType === 'mouse', gh = pickGem(e.clientX, e.clientY, m ? 34 : 52); if (gh) { tapGem = gh; collect(gh); } else { const h = pick(e.clientX, e.clientY, m ? 30 : 48), ah = pickAgent(e.clientX, e.clientY, m ? 22 : 36); if (ah && (!h || (h.glass && !FX.ghost) || ah.d <= h.d + 6)) startFollow(ah.a); else if (h && (!h.glass || FX.ghost > 0)) { if (h.glass) FX.ghost--; jump(h.b); } else if (h) { glassT = 1.8; glassAt = [h.sx, h.sy]; } else { const kc = pickCar(e.clientX, e.clientY, m ? 34 : 48); if (kc && kc.car.owner) startFollow(kc.car.owner); } } } if (!ptrs.size) drag = false; };
+const up = e => { if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); if (!drag && e.type === 'pointerup' && trans) { const h = pick(e.clientX, e.clientY, e.pointerType === 'mouse' ? 30 : 48); if (h && !h.glass && h.b !== cur && !queue.includes(h.b)) queue.push(h.b); }
+  else if (!drag && e.type === 'pointerup') { const m = e.pointerType === 'mouse', gh = pickGem(e.clientX, e.clientY, m ? 34 : 52); if (gh) { tapGem = gh; collect(gh); } else { const h = pick(e.clientX, e.clientY, m ? 30 : 48), ah = pickAgent(e.clientX, e.clientY, m ? 22 : 36); if (ah && (!h || (h.glass && !FX.ghost) || ah.d <= h.d + 6)) startFollow(ah.a); else if (h && (!h.glass || FX.ghost > 0)) { if (h.glass) FX.ghost--; queue.length = 0; jump(h.b); } else if (h) { glassT = 1.8; glassAt = [h.sx, h.sy]; } else { const kc = pickCar(e.clientX, e.clientY, m ? 34 : 48); if (kc && kc.car.owner) startFollow(kc.car.owner); } } } if (!ptrs.size) drag = false; };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('pointerleave', () => { mouse = null; });
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey) fov = clamp(fov * Math.exp(e.deltaY * .01), 16, 95); else if (e.shiftKey && !e.deltaX) look(-e.deltaY * .6, 0); else look(-e.deltaX * .6, -e.deltaY * .6); }, { passive: false });
@@ -1737,10 +1749,11 @@ function tick(now) {
   if (running) for (let k = 0; k < timeScale; k++) { T += sd; stepTraffic(T, sd); }
   clock = (clock + sd * timeScale * 24 / DAY) % 24; for (const f of fliers) f(T, sd); stepAgents(T, sd * timeScale); stepBirds(T, sd * timeScale); windU.value = T; stepDay();
   FX.stop = Math.max(0, FX.stop - sd); FX.go = Math.max(0, FX.go - sd); FX.reveal = Math.max(0, FX.reveal - sd); if (castT > 0) castT -= dt; drawOrbs(); drawClock();
-  scene.updateMatrixWorld(); stepBulbs(T); stepReach(rdt); stepCamera(dt); camera.updateMatrixWorld(); stepLights();
+  scene.updateMatrixWorld(); stepBulbs(T); stepReach(rdt); stepCamera(dt);
+  if (!trans && !follow && queue.length) jump(queue.shift());   // carry straight on to the next queued light camera.updateMatrixWorld(); stepLights();
   if (demo) { yaw += dt * .25; demoT -= dt; if (demoT <= 0 && !trans) { demoT = 2.2; const gh = pickGem(innerWidth / 2, innerHeight / 2, 2000); if (gh && gh.dist <= REACH) collect(gh); const h = pick(innerWidth * (.2 + Math.random() * .6), innerHeight * (.3 + Math.random() * .5), 400); h && !h.glass ? jump(h.b) : randomJump(); } }
   const gh = (mouse && !drag && !trans) ? pickGem(mouse[0], mouse[1], 34) : null;
-  hover = gh || ((mouse && !drag && !trans) ? pick(mouse[0], mouse[1], 30) : null);
+  hover = gh || ((mouse && !drag) ? pick(mouse[0], mouse[1], 30) : null); if (hover && hover.b && trans && hover.glass) hover = null;
   { const ah = (mouse && !drag && !trans && !gh) ? pickAgent(mouse[0], mouse[1], 22) : null; if (ah && (!hover || hover.glass || ah.d <= hover.d + 6)) hover = ah; }
   if (!hover && mouse && !drag && !trans) hover = pickCar(mouse[0], mouse[1], 34);
   if (hover) { ret.style.display = 'block'; ret.style.left = hover.sx + 'px'; ret.style.top = hover.sy + 'px'; ret.classList.toggle('gem', !!gh); retL.textContent = hover.car ? (hover.car.owner ? `${hover.car.owner.name}'s ${hover.car.type} · follow owner` : `${hover.car.type} · no owner`) : hover.a ? `${hover.a.name} · ${stat(hover.a)} · follow` : gh ? (gh.dist > REACH ? `too far · ${gh.dist | 0} m · get within ${REACH}` : `grab · ${gh.dist | 0} m`) : hover.glass && !FX.ghost ? `${hover.b.kind} · behind glass · use the door` : hover.b.kind; }
@@ -1770,7 +1783,7 @@ requestAnimationFrame(() => { document.getElementById('fade').style.opacity = 0;
 window.__redlight = {
   setDemo(v) { demo = !!v; demoT = 0; }, startDemo() { this.setDemo(true); }, stopDemo() { this.setDemo(false); },
   state: () => ({ score: jumps, mode: cur.kind, bulbs: NBU, kinds: KINDS.length, seen: bulbs.filter(b => b.seen).length, gems: gems.length, got }),
-  bulbs, gems, agents, places, pop, flocks, flags, crumbs, parked, fx: FX, orbs, addOrb, setMode: m => { if (mode !== m) document.getElementById('mode').click(); }, spells: SPELLS, casts: () => casts, settle: n => { for (let k = 0; k < n; k++) stepCamera(.05); }, style: setStyle, follow: i => startFollow(agents[i]), following: () => follow && follow.id, stat, jump, pick, pickGem, collect, hop, camera, blocked, sim: (n, dt) => { for (let k = 0; k < n; k++) { T += dt; stepTraffic(T, dt); clock = (clock + dt * 24 / DAY) % 24; stepAgents(T, dt); } return clock; }, time: (h, ts) => { if (h != null) clock = h; if (ts) timeScale = ts; return clock; }, look: (y, p, f) => { yaw = y; pitch = p; if (f) fov = f; }
+  bulbs, gems, agents, places, pop, flocks, flags, crumbs, parked, queue, flying: () => !!trans, fx: FX, orbs, addOrb, setMode: m => { if (mode !== m) document.getElementById('mode').click(); }, spells: SPELLS, casts: () => casts, settle: n => { for (let k = 0; k < n; k++) stepCamera(.05); }, style: setStyle, follow: i => startFollow(agents[i]), following: () => follow && follow.id, stat, jump, pick, pickGem, collect, hop, camera, blocked, sim: (n, dt) => { for (let k = 0; k < n; k++) { T += dt; stepTraffic(T, dt); clock = (clock + dt * 24 / DAY) % 24; stepAgents(T, dt); } return clock; }, time: (h, ts) => { if (h != null) clock = h; if (ts) timeScale = ts; return clock; }, look: (y, p, f) => { yaw = y; pitch = p; if (f) fov = f; }
 };
 </script>
 </body>
