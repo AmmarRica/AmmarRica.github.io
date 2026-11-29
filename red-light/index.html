@@ -53,18 +53,20 @@
   #book{right:12px;top:230px;display:none;line-height:1.9;text-align:right}
   #book i{width:10px;height:10px;border-radius:50%;display:inline-block;margin-left:3px;vertical-align:middle}
   #book.open{display:block}
+  /* parked for now: other styles, spell combos and the time-skip mode */
+  body.crtonly #style,body.plain #spells,body.plain #mode,body.plain #orbs,body.plain #book{display:none!important}
   #fade{position:fixed;inset:0;background:#050305;transition:opacity 1.6s;pointer-events:none}
   @media (max-width:760px){#hint{display:none} #orbs{left:14px;bottom:104px;transform:none} #info{max-width:calc(100vw - 28px);box-sizing:border-box}}
 </style>
 </head>
-<body data-style="crt">
+<body data-style="crt" class="crtonly plain">
 <div id="title" class="hud">Red Light</div>
 <div id="clock" class="hud"><svg viewBox="-30 -30 60 60" fill="none" stroke="currentColor" stroke-linecap="round">
   <circle r="27" stroke-width="2"/><g id="ticks" stroke-width="1.6"></g>
   <line id="hh" y2="-14" stroke-width="3"/><line id="mh" y2="-21" stroke-width="1.8"/><circle r="1.8" fill="currentColor"/>
   <path id="arc" stroke-width="2.4" opacity=".55"/></svg><div><span id="ctime">00:00</span><small id="cstate"></small></div></div>
 <div id="info" class="hud"></div>
-<div id="hint" class="hud">time moves while you fly · your last three light colours cast spells</div>
+<div id="hint" class="hud">time moves while you fly</div>
 <button id="rand" class="btn">Random near</button>
 <button id="hop" class="btn">Next lamp ▸</button>
 <button id="fast" class="btn">Time ×1</button>
@@ -1178,6 +1180,7 @@ function stepAgents(t, dt) {
 }
 
 /* ---------- day / night ---------- */
+const STYLES_ON = false, SPELLS_ON = false;   // CRT only, no spell combos, for now: flip these to bring them back
 const STYLES = [
   { id: 'crt', name: 'CRT', exp: 2.6, amb: 1.7, fogN: 0x08050a, fogD: 0x4a6ea8, skyN: 0x05030a, skyD: 0x1f3c70 },
   { id: 'night', name: 'Night', exp: 1.9, amb: 1.3, fogN: 0x0b1614, fogD: 0x6a7a70, skyN: 0x060d0c, skyD: 0x7f8f84 },
@@ -1460,6 +1463,7 @@ function timeSkip(h) {
 }
 document.getElementById('mode').onclick = e => { mode = 1 - mode; e.target.textContent = mode ? 'Mode · Time skips' : 'Mode · Spells'; orbs.length = 0; orbEl._t = ''; };
 function drawOrbs() {
+  if (!SPELLS_ON) return;
   if (mode) { const txt = Object.keys(SKIP).map(k => `<i style="background:${ECOL[k]};border-color:${ECOL[k]}"></i>${skipLabel(SKIP[k])}`).join(' ') + (castT > 0 ? `<b>${castName}</b>` : ''); if (txt !== orbEl._t) orbEl.innerHTML = orbEl._t = txt; return; }
   let h = ''; for (let k = 0; k < 3; k++) h += `<i style="${orbs[k] ? `background:${ECOL[orbs[k]]};border-color:${ECOL[orbs[k]]}` : ''}"></i>`;
   const act = []; if (FX.stop > 0) act.push('red light'); if (FX.go > 0) act.push('green wave'); if (FX.reveal > 0) act.push('prism'); if (FX.reach > 0) act.push('long reach ×' + FX.reach); if (FX.ghost > 0) act.push('ghost');
@@ -1524,7 +1528,7 @@ function jump(b, instant) {
   if (!b || (b === cur && !follow)) return;
   follow = null;
   const from = camera.position.clone(), dist = from.distanceTo(b.eye);
-  cur = b; b.seen = true; jumps++; reachT = 0; if (FX.reach > 0) FX.reach--; if (!instant) { if (mode) { const h = SKIP[ELEM[b.c]]; if (h) timeSkip(h); } else addOrb(b); }
+  cur = b; b.seen = true; jumps++; reachT = 0; if (FX.reach > 0) FX.reach--; if (SPELLS_ON && !instant) { if (mode) { const h = SKIP[ELEM[b.c]]; if (h) timeSkip(h); } else addOrb(b); }
   const fx = b.eye.x - b.pos.x, fz = b.eye.z - b.pos.z; let y1 = yaw, p1 = pitch;
   // keep the way you were looking, unless that would put a wall right in your face
   const wallAhead = blocked(b.eye, _ft.set(b.eye.x - Math.sin(yaw) * 2.6, b.eye.y, b.eye.z - Math.cos(yaw) * 2.6)) === 1;
@@ -1683,7 +1687,7 @@ const postMat = new THREE.ShaderMaterial({
       gl_FragColor = vec4(o, 1.0); }`
 });
 const postScene = new THREE.Scene(), postCam = new THREE.Camera(); postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat)); postScene.children[0].frustumCulled = false;
-{ let k = 0; try { k = Math.max(0, STYLES.findIndex(S => S.id === localStorage.getItem('rl-style'))); } catch (e) {} setStyle(k); document.getElementById('style').onclick = () => setStyle(styleI + 1); }
+{ let k = 0; try { k = Math.max(0, STYLES.findIndex(S => S.id === localStorage.getItem('rl-style'))); } catch (e) {} setStyle(STYLES_ON ? k : 0); document.getElementById('style').onclick = () => { if (STYLES_ON) setStyle(styleI + 1); }; }
 function setScale() { glowMat.uniforms.uScale.value = innerHeight * PR / (2 * Math.tan(fov * Math.PI / 360)); const m = Math.min(innerWidth, innerHeight); glowMat.uniforms.uAsp.value.set(innerWidth / m, innerHeight / m); }
 function resize() { vis.width = innerWidth * PR | 0; vis.height = innerHeight * PR | 0; renderer.setSize(innerWidth, innerHeight); rt.setSize(innerWidth * PR | 0, innerHeight * PR | 0); postMat.uniforms.res.value.set(innerWidth * PR, innerHeight * PR); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); setScale(); }
 addEventListener('resize', resize); resize();
@@ -1705,7 +1709,7 @@ canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel
 canvas.addEventListener('pointerleave', () => { mouse = null; });
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey) fov = clamp(fov * Math.exp(e.deltaY * .01), 16, 95); else if (e.shiftKey && !e.deltaX) look(-e.deltaY * .6, 0); else look(-e.deltaX * .6, -e.deltaY * .6); }, { passive: false });
 const keys = new Set();
-addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'Space' || e.code === 'KeyR') { e.preventDefault(); randomJump(); } if (e.code === 'KeyF' || e.code === 'Enter') hop(); if (e.code === 'KeyV') setStyle(styleI + 1); if (e.code === 'Escape' && follow) { const b = cur; jump(b); } });
+addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'Space' || e.code === 'KeyR') { e.preventDefault(); randomJump(); } if (e.code === 'KeyF' || e.code === 'Enter') hop(); if (e.code === 'KeyV' && STYLES_ON) setStyle(styleI + 1); if (e.code === 'Escape' && follow) { const b = cur; jump(b); } });
 addEventListener('keyup', e => keys.delete(e.code));
 function randomJump() { if (trans) return; const c = bulbs.filter(b => b.reach && b !== cur && (b.lit > .1 || b.blink)); if (c.length) jump(c[Math.random() * c.length | 0]); }
 document.getElementById('rand').onclick = randomJump;
