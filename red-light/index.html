@@ -950,7 +950,7 @@ function stepAgents(t, dt) {
     _d.scale.setScalar(a.sc); _d.updateMatrix(); walkMesh.setMatrixAt(i, _d.matrix);
     // hunger meter: grows and turns red as they get hungry
     const hy = lie ? 1.5 : y + 1.95 * a.sc;
-    _d.position.set(a.x, hy, a.z); _d.rotation.set(0, camYaw, 0); _d.scale.set(.12 + .88 * a.hunger, 1, 1); _d.updateMatrix(); barMesh.setMatrixAt(i, _d.matrix);
+    _d.position.set(a.x, hy, a.z); _d.rotation.set(0, camYaw, 0); if (lie) _d.scale.setScalar(0); else _d.scale.set(.12 + .88 * a.hunger, 1, 1); _d.updateMatrix(); barMesh.setMatrixAt(i, _d.matrix);
     _bc.setRGB(.15 + .85 * a.hunger, .1, 1 - .9 * a.hunger); barMesh.setColorAt(i, _bc);
     const speaking = a.talk && ((t / 1.7 | 0) % 2 === (a.id < a.talk.id ? 0 : 1));
     _d.position.set(a.x, hy + .28 + Math.sin(t * 9) * .04, a.z); _d.rotation.set(0, t * 3, 0); _d.scale.setScalar(speaking ? 1 : 0); _d.updateMatrix(); sayMesh.setMatrixAt(i, _d.matrix);
@@ -1152,7 +1152,9 @@ function jump(b, instant) {
   const from = camera.position.clone(), dist = from.distanceTo(b.eye);
   cur = b; b.seen = true; jumps++;
   const fx = b.eye.x - b.pos.x, fz = b.eye.z - b.pos.z; let y1 = yaw, p1 = pitch;
-  if (Math.hypot(fx, fz) > .25) { y1 = Math.atan2(-fx, -fz); y1 = yaw + Math.atan2(Math.sin(y1 - yaw), Math.cos(y1 - yaw)); p1 = pitch * .3; }
+  // keep the way you were looking, unless that would put a wall right in your face
+  const wallAhead = blocked(b.eye, _ft.set(b.eye.x - Math.sin(yaw) * 2.6, b.eye.y, b.eye.z - Math.cos(yaw) * 2.6)) === 1;
+  if (wallAhead && Math.hypot(fx, fz) > .25) { y1 = Math.atan2(-fx, -fz); y1 = yaw + Math.atan2(Math.sin(y1 - yaw), Math.cos(y1 - yaw)); p1 = pitch * .3; }
   trans = instant ? null : { k: 0, t: 0, ph: Math.random() * 6.283, T: clamp(.7 + dist / 70, .8, 2.6), from, y0: yaw, p0: pitch, y1, p1, arc: Math.min(5, dist * .04) };
   if (instant) { yaw = y1; pitch = p1; }
   hud(); if (jumps > 2) hint.style.opacity = 0;
