@@ -64,7 +64,7 @@
   <line id="hh" y2="-14" stroke-width="3"/><line id="mh" y2="-21" stroke-width="1.8"/><circle r="1.8" fill="currentColor"/>
   <path id="arc" stroke-width="2.4" opacity=".55"/></svg><div><span id="ctime">00:00</span><small id="cstate"></small></div></div>
 <div id="info" class="hud"></div>
-<div id="hint" class="hud">move to run the clock · your last three light colours cast spells</div>
+<div id="hint" class="hud">time moves while you fly · your last three light colours cast spells</div>
 <button id="rand" class="btn">Random near</button>
 <button id="hop" class="btn">Next lamp ▸</button>
 <button id="fast" class="btn">Time ×1</button>
@@ -1272,7 +1272,7 @@ function stepReach(dt) {
 }
 const lights = []; for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xffffff, 0, 55, 2); scene.add(l); lights.push(l); }
 
-const COAST = 3.5; let still = COAST, flow = 0, pYaw = 0, pPitch = 0, pFov = 0;
+const COAST = 1; let still = COAST, flow = 0, pYaw = 0, pPitch = 0, pFov = 0;
 let running = false, cur = null, trans = null, yaw = 0, pitch = 0, fov = 68, jumps = 0, follow = null;
 let hid = null;
 function stepBulbs(t) {
@@ -1502,6 +1502,20 @@ function drawClock() {
   const a = flow * 2 * Math.PI, x = Math.sin(a) * 30, y = -Math.cos(a) * 30; cArc.setAttribute('d', flow >= .999 ? 'M0,-30 A30,30 0 1 1 -0.01,-30' : flow <= 0 ? '' : `M0,-30 A30,30 0 ${a > Math.PI ? 1 : 0} 1 ${x.toFixed(2)},${y.toFixed(2)}`);
 }
 
+/* ---------- the glider you see while flying between lights (third person) ---------- */
+const glider = new THREE.Group(); glider.rotation.order = 'YXZ'; glider.visible = false; scene.add(glider); let gTail;
+{
+  const g = new Geo(false, 160), FUR = 0x7a746c, DK = 0x2a2624;
+  g.tex = 6; g.box(0, -.035, 0, .66, .016, .4, 0xa49c90); g.tex = 0;                    // gliding membrane
+  g.box(0, -.06, 0, .13, .11, .36, FUR); g.box(0, .05, -.02, .04, .012, .3, DK);          // body, back stripe
+  g.box(0, -.05, .23, .13, .11, .13, FUR); g.box(0, -.03, .31, .06, .05, .05, 0x8a847c);  // head, snout
+  g.box(-.045, .0, .285, .035, .04, .02, 0x050505); g.box(.045, .0, .285, .035, .04, .02, 0x050505); g.box(0, -.01, .34, .025, .02, .015, 0x9a5a5a);   // eyes, nose
+  g.box(-.05, .06, .2, .04, .06, .02, 0x8a7a74); g.box(.05, .06, .2, .04, .06, .02, 0x8a7a74);                                                         // ears
+  for (const a of [-1, 1]) for (const b of [-1, 1]) g.box(a * .33, -.045, b * .19, .05, .03, .06, 0x9a8a84);                                           // paws
+  glider.add(g.mesh(flatMat));
+  const t = new Geo(false, 32); t.box(0, -.03, -.28, .05, .05, .56, DK); t.box(0, -.035, -.52, .07, .06, .12, 0x1a1816); gTail = t.mesh(flatMat); gTail.position.z = -.18; glider.add(gTail);
+}
+
 /* ---------- camera / jumping ---------- */
 const info = document.getElementById('info'), ret = document.getElementById('ret'), retL = ret.firstElementChild, hint = document.getElementById('hint');
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']; let hudTxt = '';
@@ -1524,13 +1538,13 @@ function jump(b, instant) {
   // keep the way you were looking, unless that would put a wall right in your face
   const wallAhead = blocked(b.eye, _ft.set(b.eye.x - Math.sin(yaw) * 2.6, b.eye.y, b.eye.z - Math.cos(yaw) * 2.6)) === 1;
   if (wallAhead && Math.hypot(fx, fz) > .25) { y1 = Math.atan2(-fx, -fz); y1 = yaw + Math.atan2(Math.sin(y1 - yaw), Math.cos(y1 - yaw)); p1 = pitch * .3; }
-  trans = instant ? null : { k: 0, t: 0, ph: Math.random() * 6.283, T: clamp(.7 + dist / 70, .8, 2.6), from, y0: yaw, p0: pitch, y1, p1, arc: Math.min(5, dist * .04) };
+  trans = instant ? null : { k: 0, t: 0, ph: Math.random() * 6.283, T: clamp(.9 + dist / 6.5, 1.8, 14), dist, from, y0: yaw, p0: pitch, y1, p1, arc: Math.min(5, dist * .07) };   // sugar-glider pace, about 6.5 m/s
   if (instant) { yaw = y1; pitch = p1; }
   hud(); if (jumps > 2) hint.style.opacity = 0;
 }
 /* third person: behind and above the person; when they talk, swing round to hold both in frame */
 const fo = { h: 0, yaw: 0, pit: 0, look: new THREE.Vector3() }, _fp = new THREE.Vector3(), _ft = new THREE.Vector3();
-function startFollow(a) { follow = a; trans = null; fo.h = a.yaw; fo.yaw = 0; fo.pit = 0; fo.look.set(a.x, 1.6, a.z); hint.style.opacity = 0; }
+function startFollow(a) { follow = a; trans = null; glider.visible = false; fo.h = a.yaw; fo.yaw = 0; fo.pit = 0; fo.look.set(a.x, 1.6, a.z); hint.style.opacity = 0; }
 function followCam(dt) {
   const a = follow, o = a.talk, ay = a.lie ? 1 : 1.55; let tx = a.x, tz = a.z;
   fo.h += Math.atan2(Math.sin(a.yaw - fo.h), Math.cos(a.yaw - fo.h)) * Math.min(1, dt * 2.2);
@@ -1577,11 +1591,19 @@ const _dir = new THREE.Vector3(), _side = new THREE.Vector3(), _up = new THREE.V
 function stepCamera(dt) {
   let vy = yaw, vp = pitch, roll = 0;
   if (trans) { // calm glide: straight line, level horizon, slow ease in and out, the view only turns if it has to
-    const tr = trans; tr.k = Math.min(1, tr.k + dt / tr.T);
-    const k = tr.k, e = k * k * k * (k * (k * 6 - 15) + 10);
-    camera.position.lerpVectors(tr.from, cur.eye, e); camera.position.y += Math.sin(Math.PI * e) * tr.arc;
-    yaw = tr.y0 + (tr.y1 - tr.y0) * e; pitch = tr.p0 + (tr.p1 - tr.p0) * e; vy = yaw; vp = pitch;
-    if (k >= 1) trans = null;
+    const tr = trans; tr.k = Math.min(1, tr.k + dt / tr.T); tr.t += dt;
+    const k = tr.k, e = k * k * k * (k * (k * 6 - 15) + 10), w = Math.sin(Math.PI * e);
+    // the glider flies the line; the camera hangs back behind and above it, and closes in again on landing
+    _base.lerpVectors(tr.from, cur.eye, e); _base.y += w * tr.arc;
+    _dir.subVectors(cur.eye, tr.from); if (_dir.lengthSq() < .01) _dir.set(-Math.sin(yaw), 0, -Math.cos(yaw)); _dir.normalize();
+    const back = Math.min(5.5, tr.dist * .45) * w, up = Math.min(1.9, tr.dist * .16) * w;
+    camera.position.copy(_base).addScaledVector(_dir, -back); camera.position.y += up;
+    yaw = tr.y0 + (tr.y1 - tr.y0) * e; pitch = tr.p0 + (tr.p1 - tr.p0) * e;
+    const lx = _base.x + _dir.x * 2 - camera.position.x, ly = _base.y - camera.position.y, lz = _base.z + _dir.z * 2 - camera.position.z, lw = w * w * (3 - 2 * w) * .95;
+    vy = yaw + Math.atan2(Math.sin(Math.atan2(-lx, -lz) - yaw), Math.cos(Math.atan2(-lx, -lz) - yaw)) * lw; vp = pitch + (Math.atan2(ly, Math.hypot(lx, lz)) - pitch) * lw;
+    const gs = clamp((w - .08) / .25, 0, 1); glider.visible = gs > 0; glider.scale.setScalar(2.1 * gs);
+    glider.position.copy(_base); glider.rotation.set(-.12 - Math.cos(Math.PI * e) * .2, Math.atan2(_dir.x, _dir.z), Math.sin(tr.t * 2.1) * .14); gTail.rotation.y = Math.sin(tr.t * 3) * .25;
+    if (k >= 1) { trans = null; glider.visible = false; }
   } else if (follow) followCam(dt); else camera.position.copy(cur.eye);
   if (!follow || trans) camera.rotation.set(vp, vy, roll);
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); setScale(); }
@@ -1717,8 +1739,7 @@ function tick(now) {
   if (keys.has('ArrowLeft') || keys.has('KeyA')) yaw += ks; if (keys.has('ArrowRight') || keys.has('KeyD')) yaw -= ks;
   if (keys.has('ArrowUp') || keys.has('KeyW')) pitch = Math.min(1.55, pitch + ks); if (keys.has('ArrowDown') || keys.has('KeyS')) pitch = Math.max(-1.55, pitch - ks);
   if (keys.has('Equal') || keys.has('NumpadAdd')) fov = Math.max(16, fov * (1 - dt)); if (keys.has('Minus') || keys.has('NumpadSubtract')) fov = Math.min(95, fov * (1 + dt));
-  // any movement of yours (flying, following, looking round, zooming) runs the city; when you stop it coasts and eases to a halt
-  if (trans || follow || demo || yaw !== pYaw || pitch !== pPitch || fov !== pFov) still = 0; else still += rdt;
+  if (trans || follow || demo) still = 0; else still += rdt;   // the city only moves while you fly (or tail someone), then coasts for a second
   pYaw = yaw; pPitch = pitch; pFov = fov;
   flow = still >= COAST ? 0 : (1 - still / COAST) ** 2; running = flow > 0; const sd = dt * flow;
   if (running) for (let k = 0; k < timeScale; k++) { T += sd; stepTraffic(T, sd); }
