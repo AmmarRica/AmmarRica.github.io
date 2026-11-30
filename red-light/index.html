@@ -66,7 +66,7 @@
   <line id="hh" y2="-14" stroke-width="3"/><line id="mh" y2="-21" stroke-width="1.8"/><circle r="1.8" fill="currentColor"/>
   <path id="arc" stroke-width="2.4" opacity=".55"/></svg><div><span id="ctime">00:00</span><small id="cstate"></small></div></div>
 <div id="info" class="hud"></div>
-<div id="hint" class="hud">Saudia City · Al Khalidiyah · time moves while you fly</div>
+<div id="hint" class="hud">Saudia City · Al Khalidiyah · 1999 · map data © OpenStreetMap contributors · time moves while you fly</div>
 <button id="rand" class="btn">Random near</button>
 <button id="hop" class="btn">Next lamp ▸</button>
 <button id="fast" class="btn">Time ×1</button>
@@ -723,7 +723,7 @@ class Plan {
 const FH = 3.1, SLAB = .25, GY = .35;          // floor-to-floor, slab, plinth height
 const TILE = 0xc8c4bc, WOOD = 0x6a5038, STEEL = 0x8a8c90, DARK = 0x1a1a1c;
 const PAL = { wall: 0xe6dccb, trim: 0x8a6a4a, inner: 0xd8d2c6, floor: 0xb4a894, ceil: 0xe4e2dc, bath: 0xbfd4d8, kitchen: 0xd6d2c4 };
-const buildings = [], placesByKind = {};
+const buildings = [], placesByKind = {}, DET = !/Mobi|Android/i.test(navigator.userAgent);   // phones skip the small decor
 const PLACE_TYPES = ['home', 'office', 'market', 'clinic', 'school', 'club', 'diner', 'mosque', 'park', 'gym', 'library', 'guard'];
 for (const t of PLACE_TYPES) places[t] = places[t] || [];
 let placeId = 0;
@@ -737,9 +737,9 @@ function fLiving(P, r, win) {   // win: which side has the window ('v1' | 'v0' |
   P.box(cu, sofaV, 2.3, .45, .9, SC); P.box(cu, sofaV - sgn * .3, 2.3, .85, .3, SC); P.box(cu - 1.25, sofaV, .2, .6, .9, SC); P.box(cu + 1.25, sofaV, .2, .6, .9, SC);   // sofa
   P.box(cu + 1.9, sofaV + sgn * .2, .8, .42, .8, SC); P.box(cu + 1.9, sofaV - sgn * .15, .8, .75, .25, SC);   // armchair
   P.box(cu, sofaV + sgn * 1.3, 1.1, .4, .55, WOOD); P.box(cu, sofaV + sgn * 1.3, 1.3, .04, .7, 0xe8e4dc, .4); P.box(cu - .2, sofaV + sgn * 1.3, .3, .2, .2, 0x8a3a30, .44);   // coffee table, book
-  P.box(cu, cv, 2.6, .02, 2.2, pk([0x6a3a2a, 0x2a3a5a, 0x5a4a2a]), .041); P.g.tex = 6; P.box(cu, cv, 2.6, .01, 2.2, pk([0x8a5a4a, 0x4a5a7a, 0x7a6a4a]), .062); P.g.tex = 0;   // rug
+  if (DET) { P.box(cu, cv, 2.6, .02, 2.2, pk([0x6a3a2a, 0x2a3a5a, 0x5a4a2a]), .041); P.g.tex = 6; P.box(cu, cv, 2.6, .01, 2.2, pk([0x8a5a4a, 0x4a5a7a, 0x7a6a4a]), .062); P.g.tex = 0;   // rug
   P.box(cu, tvV, 1.6, .5, .45, 0x2a2622); P.box(cu, tvV + sgn * -.05, 1.1, .62, .06, 0x0a0a0c, .55); P.box(cu + 1.3, tvV, .5, .5, .4, 0x2a2622); P.box(cu + 1.3, tvV, .3, .4, .3, 0x3a6a3a, .5);   // TV unit, telly, plant
-  P.box(r.u1 - .5, cv, .8, 1.9, .35, WOOD); for (let k = 0; k < 4; k++) P.box(r.u1 - .5, cv, .7, .03, .3, 0x4a3828, .35 + k * .42);   // bookshelf
+  P.box(r.u1 - .5, cv, .8, 1.9, .35, WOOD); for (let k = 0; k < 4; k++) P.box(r.u1 - .5, cv, .7, .03, .3, 0x4a3828, .35 + k * .42); }   // bookshelf
   P.box(r.u0 + .4, cv + sgn * .9, .3, 1.5, .3, 0x3a3a3e); P.box(r.u0 + .4, cv + sgn * .9, .5, .25, .5, 0xffe8c0, 1.5);   // floor lamp body + shade
   for (const s of [-.45, .45]) seats.push({ p: P.world(cu + s, sofaV + sgn * .1, 0), yaw: P.yaw(0, sgn) });
   seats.push({ p: P.world(cu + 1.9, sofaV + sgn * .15, 0), yaw: P.yaw(0, sgn) });
@@ -755,7 +755,7 @@ function fKitchen(P, r, winSide) {   // counters along two walls; window side ge
   P.box(cu, sinkV, r.u1 - r.u0 - .3, .7, .35, C, 1.55); for (let x = r.u0 + .6; x < r.u1 - .4; x += .6) P.box(x, sinkV, .03, .62, .37, 0x9a9088, 1.6);   // upper cabinets
   P.box(cu + .7, sinkV, .62, .25, .5, 0x8a8c90, 1.5);   // extractor hood
   P.box(r.u0 + .5, back, .7, 1.75, .65, 0xe0e0dc); P.box(r.u0 + .5, back + (winSide === 'v0' ? -.33 : .33), .6, .02, .02, 0x8a8c90, 1.1);   // fridge + handle
-  P.box(r.u0 + 1.4, back, .6, .88, .6, 0xd0d0cc); P.box(r.u0 + 1.4, back + (winSide === 'v0' ? -.3 : .3), .4, .4, .02, 0x3a4a5a, .35);   // washing machine
+  if (DET) { P.box(r.u0 + 1.4, back, .6, .88, .6, 0xd0d0cc); P.box(r.u0 + 1.4, back + (winSide === 'v0' ? -.3 : .3), .4, .4, .02, 0x3a4a5a, .35); }   // washing machine
   P.box(cu + .8, back, .9, .9, .55, C); P.box(cu + .8, back, .9, .04, .58, 0x8a8c90, .9);   // second counter
   const stove = { p: P.world(cu + .7, sinkV + (winSide === 'v0' ? .7 : -.7), 0), yaw: P.yaw(0, winSide === 'v0' ? -1 : 1) };
   const L = [P.world(cu, cv, P.h - .1), P.world(cu, cv, 1.6)]; return { stove, L };
@@ -766,7 +766,7 @@ function fBath(P, r, tub) {   // toilet, basin with mirror, tub or shower; tiled
   const tv = r.v1 - .38, tu = r.u0 + .45;   // toilet in the far corner
   P.box(tu, tv, .4, .4, .6, W); P.box(tu, tv + .2, .42, .4, .18, W, .4); P.box(tu, tv - .05, .36, .03, .44, 0xd8d8d4, .4); P.box(tu, tv + .25, .12, .05, .06, 0x9a9ca0, .8);
   const bu = r.u0 + 1.3; P.box(bu, tv + .1, .55, .18, .42, W, .75); P.box(bu, tv + .1, .16, .75, .16, W); P.box(bu, tv + .27, .04, .2, .04, 0x9a9ca0, .93); P.box(bu, r.v1 - .06, .5, .6, .02, 0xaac4d0, 1.3);   // basin, pedestal, tap, mirror
-  P.box(bu + .5, tv - .3, .04, .04, .5, 0x9a9ca0, 1.0); P.box(bu + .5, tv - .3, .03, .5, .35, pk([0xb04040, 0x4060a0, 0xd0d0c8]), .55);   // towel rail
+  if (DET) { P.box(bu + .5, tv - .3, .04, .04, .5, 0x9a9ca0, 1.0); P.box(bu + .5, tv - .3, .03, .5, .35, pk([0xb04040, 0x4060a0, 0xd0d0c8]), .55); }   // towel rail
   if (tub && r.u1 - r.u0 > 2.0) { P.box(cu, r.v0 + .4, r.u1 - r.u0 - .3, .55, .75, W); P.box(cu, r.v0 + .4, r.u1 - r.u0 - .5, .02, .55, 0x9ab8c8, .4); P.box(r.u1 - .3, r.v0 + .4, .05, .35, .05, 0x9a9ca0, .55); P.box(cu, r.v0 + .78, r.u1 - r.u0 - .3, .04, .04, 0x9a9ca0, 2.0); P.box(cu, r.v0 + .78, r.u1 - r.u0 - .5, 1.5, .02, 0xe8e8e0, .5); }
   else { P.box(r.u1 - .5, r.v0 + .5, .9, .08, .9, W); P.box(r.u1 - .5, r.v0 + .08, .04, 2.0, .04, 0x9a9ca0, .08); P.box(r.u1 - .5, r.v0 + .1, .2, .05, .12, 0x9a9ca0, 2.05); P.box(r.u1 - .95, r.v0 + .5, .02, 1.8, .9, 0xd8e8f0, .1); }   // shower tray, riser, head, screen
   const spot = { p: P.world(tu, tv - .55, 0), yaw: P.yaw(0, 1) };
@@ -779,7 +779,7 @@ function fBed(P, r, single, win) {   // bed against the far wall from the window
   const nu = bu + bw / 2 + .3; P.box(nu, bedV - sgn * .75, .45, .55, .45, WOOD); P.box(nu, bedV - sgn * .75, .2, .22, .2, 0xe8d8b8, .55);   // nightstand + lamp
   if (!single) { P.box(bu - bw / 2 - .3, bedV - sgn * .75, .45, .55, .45, WOOD); P.box(bu - bw / 2 - .3, bedV - sgn * .75, .2, .22, .2, 0xe8d8b8, .55); }
   P.box(r.u1 - .33, (r.v0 + r.v1) / 2, .62, 2.1, Math.min(1.8, r.v1 - r.v0 - .6), 0x5a4634); P.box(r.u1 - .66, (r.v0 + r.v1) / 2, .02, 1.2, .04, 0x9a9ca0, .9);   // wardrobe + handles
-  const dv = win === 'v1' ? r.v1 - .55 : r.v0 + .55; P.box(cu + .3, dv, 1.2, .74, .55, WOOD); P.box(cu + .3, dv + sgn * -.7, .42, .45, .42, 0x4a3828); P.box(cu + .1, dv, .35, .3, .25, 0xe8e8e0, .74);   // desk + chair + lamp/book
+  const dv = win === 'v1' ? r.v1 - .55 : r.v0 + .55; P.box(cu + .3, dv, 1.2, .74, .55, WOOD); P.box(cu + .3, dv + sgn * -.7, .42, .45, .42, 0x4a3828); if (DET) P.box(cu + .1, dv, .35, .3, .25, 0xe8e8e0, .74);   // desk + chair + lamp/book
   const bed = { spot: P.world(bu, bedV + sgn * .2, 0), foot: P.world(bu, bedV - sgn * .25, 0), yaw: P.yaw(0, -sgn), lamp: [P.world(nu, bedV - sgn * .75, .75), P.world(nu, bedV - sgn * .45, .9)] };
   const desk = { p: P.world(cu + .3, dv + sgn * -.7, 0), yaw: P.yaw(0, sgn) };
   const L = [P.world(cu, (r.v0 + r.v1) / 2, P.h - .12), P.world(cu, (r.v0 + r.v1) / 2, 1.6)]; return { bed, desk, L };
@@ -792,9 +792,9 @@ function fBalcony(P, u0, u1, v0, depth, out) {   // slab outside the exterior wa
   P.box(cu, cv, w, .18, depth, PAL.wall, -.18); P.occ(u0, cv - depth / 2, u1, cv + depth / 2, -.18, 0);
   const rv = v0 + out * (depth - .05); P.box(cu, rv, w, .05, .05, STEEL, 1.05); P.box(cu, rv, w, .05, .05, STEEL, .5); for (let x = u0 + .1; x <= u1 - .05; x += .35) P.box(x, rv, .03, 1.05, .03, STEEL); P.box(u0 + .03, cv, .05, 1.05, depth, STEEL); P.box(u1 - .03, cv, .05, 1.05, depth, STEEL);
   P.occ(u0, rv - .03, u1, rv + .03, .5, 1.1, true); P.occ(u0, cv - depth / 2, u0 + .06, cv + depth / 2, .5, 1.1, true); P.occ(u1 - .06, cv - depth / 2, u1, cv + depth / 2, .5, 1.1, true);
-  if (ch(.7)) { P.box(u0 + .5, cv, .45, .42, .45, 0xe0e0d8); P.box(u0 + .5, cv + out * .2, .45, .85, .05, 0xe0e0d8); P.box(u0 + 1.05, cv, .45, .42, .45, 0xe0e0d8); P.box(u0 + 1.05, cv + out * .2, .45, .85, .05, 0xe0e0d8); }   // plastic chairs
+  if (DET && ch(.7)) { P.box(u0 + .5, cv, .45, .42, .45, 0xe0e0d8); P.box(u0 + .5, cv + out * .2, .45, .85, .05, 0xe0e0d8); P.box(u0 + 1.05, cv, .45, .42, .45, 0xe0e0d8); P.box(u0 + 1.05, cv + out * .2, .45, .85, .05, 0xe0e0d8); }   // plastic chairs
   if (ch(.8)) { P.box(u1 - .4, cv, .36, .34, .36, 0x8a4a30); P.box(u1 - .4, cv, .5, .6, .5, 0x2a5a2a, .34); }   // pot plant
-  if (ch(.5)) { const a = P.world(u0 + .3, 1.95, cv), b = P.world(u1 - .3, 1.95, cv); P.box(cu, cv, w - .6, .02, .02, 0x9a9a94, 1.95); for (let x = u0 + .5; x < u1 - .5; x += rr(.5, .8)) { const o = P.world(x, 1.95, cv), yw = P.yaw(1, 0); cloth(o[0], o[1], o[2], Math.sin(yw), Math.cos(yw), rr(.3, .5), rr(.4, .8), [pk([0xb8b8b0, 0x8a3a3a, 0x3a5a8a, 0x8a8a4a, 0x5a8a6a])]); } }
+  if (DET && ch(.5)) { const a = P.world(u0 + .3, 1.95, cv), b = P.world(u1 - .3, 1.95, cv); P.box(cu, cv, w - .6, .02, .02, 0x9a9a94, 1.95); for (let x = u0 + .5; x < u1 - .5; x += rr(.5, .8)) { const o = P.world(x, 1.95, cv), yw = P.yaw(1, 0); cloth(o[0], o[1], o[2], Math.sin(yw), Math.cos(yw), rr(.3, .5), rr(.4, .8), [pk([0xb8b8b0, 0x8a3a3a, 0x3a5a8a, 0x8a8a4a, 0x5a8a6a])]); } }
   if (ch(.3)) P.box(cu, cv, .35, .9, .35, 0x3a4a3a);   // a gas bottle
 }
 function fOffice(P, r, nDesks) {   // rows of desks with screens and chairs; returns desk spots
@@ -1123,14 +1123,17 @@ function parkingDeck(x, z, w, d, lev, ry = 0) {
 }
 
 /* ---------- the landmarks ---------- */
+const ERA = 1999;   // the compound as it was in the late 1990s: banded tower, Fast Eddy's and House of Donuts open, the cinema shut
 function waterTower(x, z, h = 44, bowl = 27) {   // stem to h, bulb above it; the bulb's widest point sits about h + 9
-  const NAVY = 0x15213f, GOLD = 0xd4a52a, WH = 0xf4f2ec;
+  const NAVY = 0x15213f, GOLD = 0xd4a52a, WH = 0xf4f2ec, OLD = ERA < 2006;
+  // the original livery: gold underside, then teal, navy, white, dark green and pale green bands up to a cream cap
+  const BAND = k => k < 4 ? 0xd8b060 : k < 5 ? 0xf0ece0 : k < 6 ? 0x2a7a7a : k < 8 ? 0x1e3a7a : k < 9 ? 0xf0ece0 : k < 10 ? 0x1e6a3a : k < 11 ? 0x6ab06a : 0xeae4d0;
   F.cyl(x, 0, z, 9, 9, .4, 0xd8d2c6, 20); F.cyl(x, .4, z, 4.2, 2.4, 6, WH, 14); F.cyl(x, 6.4, z, 2.4, 2.6, h - 12, WH, 14); F.cyl(x, h - 5.6, z, 2.6, 5.5, 5.6, WH, 16);
   // the bulb: an oblate shell built from rings; the underside is white (it is floodlit at night), the top navy
   const R0 = bowl / 2, yc = h + 8.5, rv = 8.8, N = 12;
-  for (let k = 0; k < N; k++) { const a0 = -Math.PI / 2 + k / N * Math.PI, a1 = -Math.PI / 2 + (k + 1) / N * Math.PI, r0 = Math.cos(a0) * R0, r1 = Math.cos(a1) * R0, y0 = yc + Math.sin(a0) * rv, y1 = yc + Math.sin(a1) * rv; if (y1 <= y0) continue; F.cyl(x, y0, z, Math.max(r0, 5.4), Math.max(r1, 5.4), y1 - y0, k < 4 ? WH : k < 5 ? 0xe8e0c8 : NAVY, 20); }
-  F.cyl(x, yc + rv - .05, z, 1.4, 1.2, .5, NAVY, 12);
-  for (const a of [0, Math.PI]) { const px = x + Math.cos(a) * (R0 + .1), pz = z + Math.sin(a) * (R0 + .1); F.cyl(px, yc - 2.6, pz, 2.6, 2.6, .25, GOLD, 16); F.box(px, yc - 1.3, pz, .35, 2.6, .35, 0x2a6a3a); F.box(px, yc + .5, pz, 1.2, .18, .18, GOLD, a + .4); F.box(px, yc + .5, pz, 1.2, .18, .18, GOLD, a - .4); }   // the emblem: gold disc, palm, crossed swords
+  for (let k = 0; k < N; k++) { const a0 = -Math.PI / 2 + k / N * Math.PI, a1 = -Math.PI / 2 + (k + 1) / N * Math.PI, r0 = Math.cos(a0) * R0, r1 = Math.cos(a1) * R0, y0 = yc + Math.sin(a0) * rv, y1 = yc + Math.sin(a1) * rv; if (y1 <= y0) continue; F.cyl(x, y0, z, Math.max(r0, 5.4), Math.max(r1, 5.4), y1 - y0, OLD ? BAND(k) : k < 4 ? WH : k < 5 ? 0xe8e0c8 : NAVY, 20); }
+  F.cyl(x, yc + rv - .05, z, 1.4, 1.2, .5, OLD ? 0xeae4d0 : NAVY, 12);
+  if (!OLD) for (const a of [0, Math.PI]) { const px = x + Math.cos(a) * (R0 + .1), pz = z + Math.sin(a) * (R0 + .1); F.cyl(px, yc - 2.6, pz, 2.6, 2.6, .25, GOLD, 16); F.box(px, yc - 1.3, pz, .35, 2.6, .35, 0x2a6a3a); F.box(px, yc + .5, pz, 1.2, .18, .18, GOLD, a + .4); F.box(px, yc + .5, pz, 1.2, .18, .18, GOLD, a - .4); }   // the emblem: gold disc, palm, crossed swords
   F.box(x, yc + rv + .4, z, .1, .1, .1, 0x3a3a3e); bulb('Tower beacon', [x, yc + rv + .55, z], [x, yc + rv + 1.4, z], { size: 4.5, lum: 30, r: .22, c: 'r', blink: [1.6, .55, .5] });
   for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + .3, px = x + Math.cos(a) * 11, pz = z + Math.sin(a) * 11; F.box(px, 0, pz, .5, .5, .5, 0x2a2a2e); F.box(px, .5, pz, .4, .3, .4, 0x8a8c90); bulb('Floodlight', [px, .75, pz], [px - Math.cos(a) * .8, 1.4, pz - Math.sin(a) * .8], { size: 5, lum: 70, r: .2, c: 'c', night: true }); }
   for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + .78, px = x + Math.cos(a) * 2.8, pz = z + Math.sin(a) * 2.8; bulb('Stem light', [px, h - 7, pz], [px + Math.cos(a) * 1.5, h - 6, pz + Math.sin(a) * 1.5], { size: 3.2, lum: 40, r: .14, c: 'c', night: true }); }
@@ -1371,7 +1374,7 @@ function spawnTraffic(density = 1) {
 function carNear(x, z, r = 12) { const r2 = r * r; for (const v of vehicles) { if (v.speed < .3) continue; const dx = v.x - x, dz = v.z - z; if (dx * dx + dz * dz < r2) return true; } return false; }
 
 /* ---------- Saudia City, built from the OpenStreetMap layout ---------- */
-const POLY = CITY.compound;
+const T_BUILD0 = performance.now(), POLY = CITY.compound;
 function inPoly(x, z, P = POLY) { let ins = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const xi = P[i][0], zi = P[i][1], xj = P[j][0], zj = P[j][1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) ins = !ins; } return ins; }
 function polyDist(x, z, P = POLY) { let best = 1e9; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz, t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / L2, 0, 1), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (d < best) best = d; } return best; }
 const PX = POLY.map(p => p[0]), PZ = POLY.map(p => p[1]), CX0 = Math.min(...PX), CX1 = Math.max(...PX), CZ0 = Math.min(...PZ), CZ1 = Math.max(...PZ);
@@ -1451,7 +1454,9 @@ const put = (name, x, z, w, d, fn) => { claim(x - w / 2 - 3, z - d / 2 - 3, x + 
 // Star Market and the water tower beside it, inside the service loop on the spine
 put('Water tower', P.starMarket[0] - 38, P.starMarket[1] + 4, 34, 34, () => waterTower(P.starMarket[0] - 38, P.starMarket[1] + 4));
 const star = put('Star Market', P.starMarket[0] + 10, P.starMarket[1] + 14, 46, 24, () => hall({ x: P.starMarket[0] + 10, z: P.starMarket[1] + 14, ry: Math.PI, type: 'market', w: 46, d: 24, name: 'Star Market', color: 0xeee8dc, trim: 0x9a4a30, arcade: true, h: 4.6 }));
-put('City Station', P.starMarket[0] + 52, P.starMarket[1] + 14, 20, 14, () => hall({ x: P.starMarket[0] + 52, z: P.starMarket[1] + 14, ry: Math.PI, type: 'diner', w: 20, d: 14, name: 'City Station restaurant', color: 0xe8dcc4, trim: 0x7a3a2a, arcade: true }));
+put("Fast Eddy's", P.starMarket[0] + 48, P.starMarket[1] + 14, 16, 12, () => hall({ x: P.starMarket[0] + 48, z: P.starMarket[1] + 14, ry: Math.PI, type: 'diner', w: 16, d: 12, name: "Fast Eddy's hot dogs", color: 0xe8dcc4, trim: 0xb02a2a, arcade: true }));
+put('House of Donuts', P.starMarket[0] + 67, P.starMarket[1] + 14, 14, 12, () => hall({ x: P.starMarket[0] + 67, z: P.starMarket[1] + 14, ry: Math.PI, type: 'diner', w: 14, d: 12, name: 'House of Donuts', color: 0xf4e8d0, trim: 0xd87a3a, arcade: true }));
+put('Cinema', P.starMarket[0] + 20, P.starMarket[1] - 42, 30, 20, () => hall({ x: P.starMarket[0] + 20, z: P.starMarket[1] - 42, type: 'library', w: 30, d: 20, h: 7, name: 'Cinema (closed since the 80s)', color: 0xd8d0c0, trim: 0x5a4a42, open: [25, 26] }));
 for (let k = 0; k < 3; k++) carport(P.starMarket[0] - 10 + k * 17, P.starMarket[1] - 12, 6, 0, .18);
 // the hospital: Saudi Airlines Medical Services at the west edge, a gold-louvred block, with its car parks
 put('Saudi Airlines Medical Services', P.hospital[0] + 10, P.hospital[1] - 40, 40, 20, () => building({ x: P.hospital[0] + 10, z: P.hospital[1] - 40, w: 40, d: 20, floors: 5, kind: 'clinic', name: 'Saudia Medical', color: 0xc8a860, trim: 0x8a6a30 }));
@@ -1461,8 +1466,8 @@ for (const l of CITY.lots) if (!overlaps(l.x - l.w / 2, l.z - l.d / 2, l.x + l.w
 put('Saudia City terminal', P.wazeHQ[0], P.wazeHQ[1] + 20, 44, 18, () => building({ x: P.wazeHQ[0], z: P.wazeHQ[1] + 20, w: 44, d: 18, floors: 4, kind: 'office', name: 'Saudia City terminal', color: 0xd8c8a0, trim: 0x8a6a30 }));
 put('Housing office', P.hq[0] + 30, P.hq[1] + 30, 40, 18, () => building({ x: P.hq[0] + 30, z: P.hq[1] + 30, w: 40, d: 18, floors: 3, kind: 'office', name: 'Housing administration', color: 0xe8e0d0, trim: 0x7a5a42 }));
 // mosques
-put('Main mosque', -330, 215, 60, 60, () => mosque(-330, 215, Math.PI));
-put('East mosque', 470, 290, 60, 60, () => mosque(470, 290, 0));
+put('Compound mosque', 790, -60, 60, 60, () => mosque(790, -60, -Math.PI / 2));   // the Jami' mosque by the east (Mosque) gate
+put('West mosque', -330, 215, 60, 60, () => mosque(-330, 215, Math.PI));
 // school and kindergartens
 put('Saudia City school', -110, 320, 44, 18, () => building({ x: -110, z: 320, w: 44, d: 18, floors: 2, kind: 'school', name: 'Saudia City school', color: 0xf0e8d8, trim: 0x3a6a8a }));
 playground(-110, 352, 0);
@@ -1474,7 +1479,14 @@ for (const g of CITY.greens) if (g.kind === 'pitch') put('Ball field', g.x, g.z,
 // parks: the open greens between the sectors
 for (const [x, z, w, d, nm] of [[-430, 60, 70, 60, 'West park'], [250, -80, 90, 60, 'Central park'], [-700, 330, 60, 60, 'SW park'], [720, 60, 70, 70, 'East park'], [-20, 230, 60, 50, 'South park']]) if (freeRect(x, z, w, d, 0, 0)) put(nm, x, z, w, d, () => parkArea(x, z, w, d, nm));
 // bus park, gas station, car service and a parking deck near the east gate
-put('Bus park', -760, 380, 70, 36, () => { for (let k = 0; k < 3; k++) carport(-780 + k * 24, 372, 8, Math.PI / 2, .18); for (let k = 0; k < 6; k++) { const g = new Geo(false, 512); g.tex = 1; carInto(g, 'bus', 0xf0eee8); const m = g.mesh(flatMat); m.position.set(-792 + k * 8, .18, 392); m.rotation.y = Math.PI / 2; scene.add(m); } hall({ x: -735, z: 396, type: 'office', w: 16, d: 10, name: 'Bus depot office', color: 0xe8e0d0 }); });
+// Hartman Field, the Americans' baseball diamond, with the school-bus park beside it, by the west visitors' gate
+put('Hartman Field', -640, 150, 90, 90, () => { const x = -640, z = 150; F.tex = 3; F.box(x, .1, z, 90, .14, 90, 0x1d3d24); F.tex = 0; F.tex = 4; F.box(x - 12, .25, z + 12, 36, .04, 36, 0xa0784c, Math.PI / 4); F.tex = 0; F.box(x - 12, .3, z + 12, 24, .03, 24, 0x1d3d24, Math.PI / 4);
+  for (const [a, b] of [[0, 0], [12.7, 0], [12.7, -12.7], [0, -12.7]]) MK.flat(x - 30 + a, .32, z + 30 + b, .6, .6, 0xd8d8d0); F.cyl(x - 30 + 6.3, .3, z + 30 - 6.3, 2.5, 2.5, .25, 0xa0784c, 10);
+  for (let k = 0; k < 7; k++) { const a = -Math.PI * .95 + k * .1; F.box(x - 30 + Math.cos(a) * 9, .3, z + 30 + Math.sin(a) * 9, .12, 6, .12, 0x8a8a84); } F.box(x - 30, 3.2, z + 30 + 9, 14, .06, .06, 0x8a8a84); F.box(x - 30 - 9, 3.2, z + 30, .06, .06, 14, 0x8a8a84);
+  for (const [bx, bz, w] of [[x - 30 - 14, z + 30 + 4, 12], [x - 30 + 4, z + 30 + 14, 12]]) for (let k = 0; k < 5; k++) F.box(bx, .18 + k * .4, bz, w, .4, .5 + k * .5, 0x3a3e46);
+  for (const [a, b] of [[-42, -40], [42, -40], [-42, 42], [42, 42]]) floodTower(x + a, z + b, 18, x - 12, z + 12);
+  const spots = []; for (let k = 0; k < 14; k++) spots.push([x + rr(-20, 30), z + rr(-30, 20)]); addPlace('park', { b: null, f: 0, door: [x - 30, z + 46], inside: [x - 30, z + 40], y: .24, udoor: [x - 30, .24, z + 46], lobby: [x - 30, .24, z + 46], spots, name: 'Hartman Field' }); });
+put('Bus park', -640, 60, 70, 40, () => { for (let k = 0; k < 3; k++) carport(-660 + k * 24, 50, 8, Math.PI / 2, .18); for (let k = 0; k < 8; k++) { const g = new Geo(false, 512); g.tex = 1; carInto(g, 'bus', k < 4 ? 0xf0c030 : 0xf0eee8); const m = g.mesh(flatMat); m.position.set(-676 + k * 7, .18, 74); m.rotation.y = Math.PI / 2; scene.add(m); } hall({ x: -612, z: 76, type: 'office', w: 16, d: 10, name: 'Bus park office', color: 0xe8e0d0 }); });
 put('Parking deck', 800, 120, 46, 30, () => parkingDeck(800, 120, 46, 30, 3));
 put('Gas station', -810, 300, 30, 24, () => { frame(-810, .18, 300, 0); F.box(0, 0, 0, 30, .05, 24, 0x3a3a3e); for (const a of [-1, 1]) for (const b of [-1, 1]) F.box(a * 9, 0, b * 6, .4, 5.4, .4, 0xd8d8d4); F.box(0, 5.4, 0, 26, .5, 16, 0x1e6a3a); F.box(0, 5.9, 0, 26.4, .9, 16.4, 0xf0efe8); for (const a of [-4, 4]) { F.box(a, 0, 0, 1.2, 1.9, .8, 0xd8d8d4); F.box(a, 1.0, 0, .4, .5, .85, 0x1e6a3a); } frame(); for (const a of [-7, 7]) bulb('Canopy light', [-810 + a, 5.5, 300], [-810 + a, 4.8, 300], { size: 2.6, lum: 40, r: .14, c: 'c', open: [0, 24] }); pool(-810, .22, 300, 14, .5, 'c'); occ.push([-823, 5.4, 292, -797, 6.8, 308, 0]); hall({ x: -810, z: 318, ry: Math.PI, type: 'market', w: 18, d: 10, name: 'Gas station shop', color: 0xf0efe8, trim: 0x1e6a3a }); });
 
@@ -1491,23 +1503,24 @@ for (const f of CITY.footprints) {
 }
 const segs = []; for (const r of DRIVE) if (r.cls !== 'arterial') for (let i = 0; i + 1 < r.pts.length; i++) segs.push({ r, a: r.pts[i], b: r.pts[i + 1] });
 segs.sort((p, q) => (q.r.w - p.r.w) || (Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]) - Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1])));
-const SECT = (x, z) => (z < 20 ? 'N' : 'S') + (x < -30 ? 'W' : 'E');
+const SECT = (x, z) => (z < 20 ? 'N' : 'S') + (x < -290 ? 'W' : x < 290 ? 'C' : 'E');   // the compound's own six sector codes
 let seq = 0;
 for (const sg of segs) {
   const dx = sg.b[0] - sg.a[0], dz = sg.b[1] - sg.a[1], L = Math.hypot(dx, dz); if (L < 24) continue; const ux = dx / L, uz = dz / L, th = Math.atan2(dz, dx);
   for (const sd of [-1, 1]) {
     // one kind per street side: rows of townhouses on the narrow streets, apartment blocks on the wider ones
-    const block = sg.r.cls === 'residential' ? ch(.42) : ch(.08), lotW = block ? 42 : 22, lotD = block ? 30 : 21, off = sg.r.w / 2 + 2.9 + (block ? 2 : 0) + lotD / 2;
+    const mid = [(sg.a[0] + sg.b[0]) / 2, (sg.a[1] + sg.b[1]) / 2], sw = SECT(mid[0], mid[1]) === 'SW';
+    const block = sg.r.cls === 'residential' ? ch(sw ? .7 : .42) : ch(sw ? .25 : .08), lotW = block ? 42 : 22, lotD = block ? 30 : 21, off = sg.r.w / 2 + 2.9 + (block ? 2 : 0) + lotD / 2;
     const px = -uz * sd, pz = ux * sd;   // sd = -1: left of travel (the +z local side), sd = +1: right
     const ry = -th + (sd < 0 ? 0 : Math.PI);
     for (let s = lotW / 2 + 4; s < L - lotW / 2 - 2; s += lotW + 1.5) {
       const cx = sg.a[0] + ux * s + px * off, cz = sg.a[1] + uz * s + pz * off;
       const rect = freeRect(cx, cz, lotW, lotD, ry, 1.5); if (!rect) continue; claim(...rect);
       const pal = PALS[(seq++) % PALS.length], sect = SECT(cx, cz);
-      if (block) { building({ x: cx, z: cz, w: 36, d: 14, floors: ch(.7) ? 3 : 2, kind: 'flat', name: `${sect} block ${nBlocks + 1}`, color: pal[0], trim: pal[1] }); nBlocks++;
+      if (block) { building({ x: cx, z: cz, w: 36, d: 14, floors: sect === 'SW' ? ri(4, 5) : ch(.7) ? 3 : 2, kind: 'flat', name: `${sect} ${nBlocks + 1}`, color: pal[0], trim: pal[1] }); nBlocks++;
         // carports along the street in front of the block
         carport(cx - px * (lotD / 2 - 3.4), cz - pz * (lotD / 2 - 3.4), 8, -th + (sd < 0 ? Math.PI : 0), .18); }
-      else { villa({ x: cx, z: cz, ry, w: 12, d: 11, lw: 22, ld: 21, floors: 2, color: pal[0], trim: pal[1], name: `${sect} ${nVillas + 1}` }); nVillas++; }
+      else { villa({ x: cx, z: cz, ry, w: 12, d: 11, lw: 22, ld: 21, floors: 2, color: pal[0], trim: pal[1], name: `${sect} ${nBlocks + nVillas + 1}` }); nVillas++; }
     }
   }
 }
@@ -1523,7 +1536,7 @@ for (const e of RG.edges) {
 /* ---- parked cars along the kerbs (white, mostly) ---- */
 for (const e of RG.edges) { if (e.arterial || e.w < 7 || !inPoly(e.a.x, e.a.z)) continue; for (let s = 8; s < e.len - 8; s += 6.2) for (const sd of [-1, 1]) { if (!ch(.3)) continue; const q = edgePt(e, s, sd * (e.w / 2 - 1.3)); if (nearRoadNode(q[0], q[1])) continue; parkCar(q[0], q[1], Math.atan2(-e.dx * sd, -e.dz * sd) + Math.PI, 0); } }
 function nearRoadNode(x, z) { for (const n of RG.nodes) if (n.edges.length > 2 && (n.x - x) ** 2 + (n.z - z) ** 2 < 14 * 14) return true; return false; }
-console.log(`Saudia City: ${nBlocks} apartment blocks, ${nVillas} villas, ${places.home.length} homes, ${landmarks.length} landmarks, ${RG.edges.length} road edges, ${bulbs.length} lights, ${occ.length} walls`);
+console.log(`built in ${(performance.now() - T_BUILD0) | 0} ms · Saudia City (${ERA}): ${nBlocks} apartment blocks, ${nVillas} villas, ${places.home.length} homes, ${landmarks.length} landmarks, ${RG.edges.length} road edges, ${bulbs.length} lights, ${occ.length} walls`);
 /* ---- traffic ---- */
 spawnTraffic(1);
 
@@ -1651,7 +1664,7 @@ function routeTo(a, goal) {   // builds a.pts from where the person is to the go
   else {
     pts.push(...inside(from, a.spot).reverse(), ...coreDown(from).slice(1));
     const A = entranceOf(from), B = entranceOf(to), nav = navPath(A[0], A[1], B[0], B[1]);
-    if (nav) pts.push(...nav); else pts.push([B[0], navGroundY(B[0], B[1]), B[1], 0]);
+    if (nav) pts.push(...nav); else { pop.navFail = (pop.navFail || 0) + 1; pts.push([B[0], navGroundY(B[0], B[1]), B[1], 0]); } pop.trips = (pop.trips || 0) + 1;
     pts.push(...coreUp(to), ...inside(to, goal).slice(1));
   }
   // drop zero-length steps
@@ -2116,7 +2129,7 @@ function drawClock() {
 const info = document.getElementById('info'), ret = document.getElementById('ret'), retL = ret.firstElementChild, hint = document.getElementById('hint');
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']; let hudTxt = '';
 function hud() {
-  const seen = bulbs.filter(b => b.seen).length, p = camera.position, sect = (p.z < 20 ? 'N' : 'S') + (p.x < -30 ? 'W' : 'E'), rd = nearestRoadName(p.x, p.z), flr = cur && cur.home ? (cur.home.f ? 'floor ' + cur.home.f : 'ground floor') : '';
+  const seen = bulbs.filter(b => b.seen).length, p = camera.position, sect = (p.z < 20 ? 'N' : 'S') + (p.x < -290 ? 'W' : p.x < 290 ? 'C' : 'E'), rd = nearestRoadName(p.x, p.z), flr = cur && cur.home ? (cur.home.f ? 'floor ' + cur.home.f : 'ground floor') : '';
   const hd = DIRS[((Math.round(Math.atan2(-Math.sin(yaw), Math.cos(yaw)) / (Math.PI / 4)) % 8) + 8) % 8];
   const hh = clock | 0, mm = (clock % 1) * 60 | 0, ph = clock < 5.5 ? 'night' : clock < 8 ? 'dawn' : clock < 12 ? 'morning' : clock < 17.5 ? 'day' : clock < 20 ? 'dusk' : 'night';
   const fa = follow, head = fa ? `<b>${fa.name}</b> · ${fa.job}<br>${stat(fa)}<br>hunger ${meter(fa.hunger)} · energy ${meter(fa.energy)}<br>lives ${fa.home.name} · ${fa.kid ? 'school' : 'works'}: ${fa.work.name}<br>${fa.car ? `car: ${fa.car.type}<br>` : ''}click a light to leave<br>` : `<b>${cur.kind}</b><br>`;
