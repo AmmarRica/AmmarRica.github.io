@@ -531,6 +531,7 @@ function blocked(a, b) {   // 0 = clear, 1 = wall, 2 = only glass in the way
       if (L) for (let q = 0; q < L.length; q++) {
         const i = L[q]; if (stamp[i] === st) continue; stamp[i] = st;
         const o = occ[i]; let t0 = 0, t1 = .995, t, u;
+        if (a.x >= o[0] && a.x <= o[3] && a.y >= o[1] && a.y <= o[4] && a.z >= o[2] && a.z <= o[5]) continue;   // the viewpoint sits inside this box (a sconce in a wall, a lamp swallowed by a block): it sees out of it rather than being walled in
         if (Math.abs(dx) < 1e-6) { if (a.x < o[0] || a.x > o[3]) continue; } else { t = (o[0] - a.x) / dx; u = (o[3] - a.x) / dx; if (t > u) { const s = t; t = u; u = s; } if (t > t0) t0 = t; if (u < t1) t1 = u; if (t0 > t1) continue; }
         if (Math.abs(dy) < 1e-6) { if (a.y < o[1] || a.y > o[4]) continue; } else { t = (o[1] - a.y) / dy; u = (o[4] - a.y) / dy; if (t > u) { const s = t; t = u; u = s; } if (t > t0) t0 = t; if (u < t1) t1 = u; if (t0 > t1) continue; }
         if (Math.abs(dz) < 1e-6) { if (a.z < o[2] || a.z > o[5]) continue; } else { t = (o[2] - a.z) / dz; u = (o[5] - a.z) / dz; if (t > u) { const s = t; t = u; u = s; } if (t > t0) t0 = t; if (u < t1) t1 = u; if (t0 > t1) continue; }
@@ -640,7 +641,7 @@ function stepElevators(dt) {
 /* ---------- floor plans: rooms as rectangles in a unit-local (u, v) frame ----------
    A unit is drawn by a Plan with: a Geo frame g, a mapping (u, v) -> building-local (x, z) given by sign flags, a floor height y0.
    Walls are drawn once per shared edge; doors and windows are cut from them. Everything registers its occlusion boxes. */
-const WALL = .12, EXT = .26, CH = 2.8, DOOR_W = .9, DOOR_H = 2.1;
+const WALL = .12, EXT = .26, CH = 2.8, DOOR_W = .9, DOOR_H = 2.1, DL = { size: 1.0, lum: 3, r: .04, c: 'w', open: [0, 24] };   // DL: the small lamp in every doorway
 class Plan {
   constructor(g, ox, oz, sx, sz, y0, h = CH) { this.g = g; this.ox = ox; this.oz = oz; this.sx = sx; this.sz = sz; this.y = y0; this.h = h; this.rooms = []; this.cuts = []; }
   X(u) { return this.ox + this.sx * u; } Z(v) { return this.oz + this.sz * v; }
@@ -689,6 +690,7 @@ class Plan {
         if (k.ac) { const o = k.out || 1; if (axis === 'u') this.box(k.at + w / 2 - .42, c + o * .32, .64, .42, .52, 0xb8b8b4, sill - .44); else this.box(c + o * .32, k.at + w / 2 - .42, .52, .42, .64, 0xb8b8b4, sill - .44); }   // window air-conditioner
       } else {
         const H = k.h || DOOR_H; draw(k.at - w / 2, k.at + w / 2, H, h, col);   // lintel
+        { const u = axis === 'u' ? k.at : c, v = axis === 'u' ? c : k.at; bulb('Door light', this.world(u, v, H - .14), this.world(u, v, 1.6), DL); }   // a small lamp in every opening: from it you see both rooms, so no room is a dead end
         if (k.kind === 'door') {   // frame and a leaf standing open
           const fc = 0x5a4634, lc = k.col || 0x6a5038, sw = k.swing || 1;
           if (axis === 'u') { this.box(k.at - w / 2 - .03, c, .06, H, t + .04, fc); this.box(k.at + w / 2 + .03, c, .06, H, t + .04, fc); this.box(k.at - w / 2 + .02, c + sw * (w / 2 - .02) * .92, .04, H - .05, w * .84, lc); }
@@ -909,7 +911,8 @@ function building(spec) {
   // plinth, steps, slabs, parapet, outer footprint for navigation and sight
   B.box(0, 0, 0, w + .6, GY, d + .6, 0x9a9488); occW(B, -hw - .3, 0, -hd - .3, hw + .3, GY, hd + .3);
   for (const s of [-1, 1]) for (let k = 0; k < 3; k++) B.box(0, k * .12, s * (hd + .3 + (3 - k) * .3), 3.2, .12, .3, 0x9a9488);
-  for (let f = 0; f <= floors; f++) { const y = fy(f) - SLAB; B.box(0, y, 0, w, SLAB, d, f ? 0xd0cac0 : 0x9a9488); occW(B, -hw, y, -hd, hw, y + SLAB, hd); }
+  { const sz0 = -1.3 - Math.max(2.0, hd - EXT - 1.3 - 2.2) - 1.1, sz1 = -1.3;   // the stairwell is a hole in every slab above the ground, so sight runs up and down it
+    for (let f = 0; f <= floors; f++) { const y = fy(f) - SLAB; B.box(0, y, 0, w, SLAB, d, f ? 0xd0cac0 : 0x9a9488); if (!f) occW(B, -hw, y, -hd, hw, y + SLAB, hd); else { occW(B, -hw, y, -hd, hw, y + SLAB, sz0); occW(B, -hw, y, sz1, hw, y + SLAB, hd); occW(B, -hw, y, sz0, -3.2, y + SLAB, sz1); occW(B, -1.0, y, sz0, hw, y + SLAB, sz1); } } }
   // the shaft is a hole in every slab above the ground, so sight runs up it
   B.box(0, top, 0, w + .2, .9, .3 + 0, TR); B.box(0, top, hd - .15, w + .2, .9, .3, TR); B.box(0, top, -hd + .15, w + .2, .9, .3, TR); B.box(hw - .15, top, 0, .3, .9, d, TR); B.box(-hw + .15, top, 0, .3, .9, d, TR);
   occW(B, -hw - .1, top, -hd - .1, hw + .1, top + .9, -hd + .3); occW(B, -hw - .1, top, hd - .3, hw + .1, top + .9, hd + .1); occW(B, -hw - .1, top, -hd, -hw + .3, top + .9, hd); occW(B, hw - .3, top, -hd, hw + .1, top + .9, hd);
@@ -931,11 +934,11 @@ function building(spec) {
     occW(B, -3.2, y, -1.36, -2.6, y + CH + .3, -1.24); occW(B, -1.6, y, -1.36, -1.0, y + CH + .3, -1.24); occW(B, -2.6, y + DOOR_H, -1.36, -1.6, y + CH + .3, -1.24);
     B.box(dAt - .47, y, -1.3 - .45, .05, DOOR_H, .9, 0x7a2a22);   // fire door standing open, painted red
     B.box(dAt, y + DOOR_H + .15, -1.2, .5, .22, .06, 0x0a200a); NE.box(dAt, y + DOOR_H + .2, -1.15, .36, .1, .02, COL.g.hex);
-    bulb('Exit sign', W(dAt, y + DOOR_H + .32, -1.14), W(dAt, y + DOOR_H - .3, -.6), { size: 1.4, lum: 6, r: .05, c: 'g', open: [0, 24] });
+    bulb('Exit sign', W(dAt, y + DOOR_H + .32, -1.14), W(dAt, y + DOOR_H - .3, -.6), { size: 1.4, lum: 6, r: .05, c: 'g', open: [0, 24] }); bulb('Door light', W(dAt, y + DOOR_H - .14, -1.3), W(dAt, y + 1.6, -1.3), DL);
     for (let i = 0; i < 9; i++) { const sz_ = -1.3 - (i + .5) * tread; B.box(-1.475, y, sz_, flightW, riser * (i + 1), tread, 0xa8a098); if (f < floors) B.box(-2.725, y + FH / 2, -1.3 - run + (i + .5) * tread, flightW, riser * (i + 1), tread, 0xa8a098); }
     B.box(-2.1, y + FH / 2, -1.3 - run - landDepth / 2, 2.2, .22, landDepth, 0xa8a098); occW(B, -3.2, y + FH / 2, -1.3 - run - landDepth, -1.0, y + FH / 2 + .22, -1.3 - run);
     B.box(-2.1, y + FH / 2 + .9, -1.3 - run / 2, .05, .05, run, STEEL); B.box(-2.1, y + FH / 2 + .4, -1.3 - run / 2, .05, .9, .05, STEEL); B.box(-2.1, y + FH / 2 + .4, -1.3 - run + .3, .05, .9, .05, STEEL);   // central handrail
-    bulb('Stair light', W(-2.1, y + FH - .15, -1.3 - run / 2), W(-2.1, y + FH / 2 + 1.6, -1.3 - run / 2), { size: 1.6, lum: 20, r: .08, c: 'c', open: [0, 24] });
+    bulb('Stair light', W(-2.1, y + FH - SLAB - .12, -1.3 - run / 2), W(-2.1, y + FH / 2 + 1.0, -1.3 - run / 2), { size: 1.6, lum: 20, r: .08, c: 'c', open: [0, 24] });
     GLS.box(-2.1, y + FH / 2 + 1.0, -hd + EXT / 2, 1.6, 1.2, .05, 0); occW(B, -2.9, y + FH / 2 + 1.0, -hd, -1.3, y + FH / 2 + 2.2, -hd + EXT, true);
     B.box(-2.1, y + FH / 2 + .97, -hd + EXT / 2, 1.7, .06, EXT + .06, 0xd8d4cc); B.box(-2.1, y + FH / 2 + 2.2, -hd + EXT / 2, 1.7, .06, EXT + .06, 0xd8d4cc);
     // the front passage: entrance lobby on the ground floor, a laundry room with window above
@@ -959,7 +962,7 @@ function building(spec) {
       P_laundry: { const yy = y; B.box(.2, yy, -hd + EXT / 2, 2.4, CH + .3, EXT, WC); occW(B, -1.0, yy, -hd, 1.4, yy + CH + .3, -hd + EXT); GLS.box(.2, yy + 1.0, -hd + EXT / 2, 1.4, 1.2, .05, 0); // (window pane is set into the wall; wall occlusion stays solid behind it on purpose: nobody climbs through here)
         for (const k of [0, 1]) { B.box(-.5 + k * .7, yy, -hd + 1.0, .6, .85, .6, 0xd8d8d4); B.box(-.5 + k * .7, yy + .3, -hd + .68, .4, .4, .02, 0x3a4a5a); } B.box(.9, yy, -hd + 2.6, .6, .9, .6, 0x8a8c90); B.box(.2, yy + 1.7, -hd + 3.5, 2.0, .02, .02, 0x9a9a94);
         B.box(-.3, yy + DOOR_H, -1.3, 1.0, CH + .3 - DOOR_H, WALL, PAL.inner); B.box(.9, yy, -1.3, 1.0, CH + .3, WALL, PAL.inner); B.box(-1.1, yy, -1.3, .6, CH + .3, WALL, PAL.inner); occW(B, .4, yy, -1.36, 1.4, yy + CH + .3, -1.24); occW(B, -1.4, yy, -1.36, -.8, yy + CH + .3, -1.24); occW(B, -.8, yy + DOOR_H, -1.36, .4, yy + CH + .3, -1.24);
-        bulb('Laundry light', W(.2, yy + CH - .14, -hd + 2.5), W(.2, yy + 1.6, -hd + 2.5), { size: 1.6, lum: 14, r: .08, c: 'c', open: [6, 23] }); }
+        bulb('Laundry light', W(.2, yy + CH - .14, -hd + 2.5), W(.2, yy + 1.6, -hd + 2.5), { size: 1.6, lum: 14, r: .08, c: 'c', open: [6, 23] }); bulb('Door light', W(-.2, yy + DOOR_H - .14, -1.3), W(-.2, yy + 1.6, -1.3), DL); }
       // back passage is a store on upper floors
       B.box(.2, y, hd - EXT / 2, 2.4, CH + .3, EXT, WC); occW(B, -1.0, y, hd - EXT, 1.4, y + CH + .3, hd); B.box(.2, y, 1.3, 2.4, CH + .3, WALL, PAL.inner); occW(B, -1.0, y, 1.24, 1.4, y + CH + .3, 1.36);
     }
@@ -1006,7 +1009,7 @@ function building(spec) {
     for (let k = 0; k < Math.round(w / 5); k++) { const ax_ = -hw + 2 + k * 5 + rr(-.5, .5), az_ = -hd * .45 + rr(-.5, .5); B.box(ax_, y, az_, 1.0, .75, .4, 0xb8b8b4); B.cyl(ax_, y + .4, az_ + .22, .3, .3, .05, 0x3a3a3c, 8); }   // AC condensers
     B.box(hw - 1.2, y, -hd + 1.2, .08, 1.8, .08, 0x5a5a5e); B.cyl(hw - 1.2, y + 1.6, -hd + .9, .5, .1, .3, 0xd8d8d4, 8); B.box(-hw + 1.4, y, hd - 1.4, .06, 3.5, .06, 0x3a3a3e); B.box(-hw + 1.4, y + 3.2, hd - 1.4, 1.2, .04, .04, 0x3a3a3e); B.box(-hw + 1.4, y + 2.6, hd - 1.4, .04, .04, .8, 0x3a3a3e);   // dish, aerial
     for (let k = 0; k < 2; k++) { const lx = -hw + 4 + k * 6, a = W(lx, y + 1.6, -hd + 3), yw = Math.atan2(B.sn, B.cs); B.box(lx, y, -hd + 3, .04, 1.6, .04, 0x5a5a5e); B.box(lx, y, -hd + 3 + 4, .04, 1.6, .04, 0x5a5a5e); B.box(lx, y + 1.6, -hd + 5, .02, .02, 4, 0x9a9a94); for (let q = .5; q < 3.6; q += rr(.6, .9)) { const o = W(lx, y + 1.6, -hd + 3 + q); cloth(o[0], o[1], o[2], Math.cos(yw), -Math.sin(yw), rr(.35, .6), rr(.6, 1), [pk([0xb8b8b0, 0x8a3a3a, 0x3a5a8a, 0x8a8a4a, 0x5a8a6a])]); } }
-    bulb('Roof light', W(-2.1, y + 2.7, -1.3 - run / 2), W(-2.1, y + 2.3, -1.3 - run / 2 - 2), { size: 2.0, lum: 16, r: .09, c: 'w', night: true });
+    bulb('Roof light', W(-.8, y + 2.25, -1.3 - run / 2), W(.2, y + 1.9, -1.3 - run / 2), { size: 2.0, lum: 16, r: .09, c: 'w', night: true });   // on the bulkhead's side wall, lighting the roof
     if (top > 20) bulb('Obstruction light', W(hw - .6, y + 1.3, -hd + .6), W(hw - 1.2, y + 1.6, -hd + 1.2), { size: 2.4, lum: 12, r: .12, c: 'r', blink: [1.6, .5, R()] });
   }
   /* ---- a ground-level route into the building for navigation ---- */
@@ -1057,7 +1060,7 @@ function villa(spec) {
     bld.entrance = [P.X(hu), 0, P.Z(-1.4)]; bld.lobbyIn = [P.X(hu), fy(0), P.Z(1.0)]; bld.doorUV = [hu, 0];
   }
   { const P = new Plan(B, -hw + EXT / 2, -hd + EXT / 2, 1, 1, fy(1)), hu = Wu * .42, vh = Du * .5;
-    P.room('hall', hu - 1.7, 0, hu + 1.7, vh, { floor: PAL.floor }); P.room('hall', hu - 1.7, vh, hu + 1.7, vh + 1.3); LU.push(['hall', 'w', P.world(hu, vh, CH - .1), P.world(hu, vh, 1.6)]);
+    P.room('hall', hu - 1.7, 0, hu + 1.7, vh, { floor: PAL.floor, open: { v1: true } }); P.room('hall', hu - 1.7, vh, hu + 1.7, vh + 1.3, { open: { v0: true } }); LU.push(['hall', 'w', P.world(hu, vh, CH - .1), P.world(hu, vh, 1.6)]);
     // stair opening in the slab so the flight arrives here
     const b1 = P.room('bed', 0, 0, hu - 1.7, Du * .5); P.cut('v', hu - 1.7, Du * .25, { kind: 'door', w: .9 }); P.cut('u', 0, (hu - 1.7) / 2, { kind: 'win', w: 1.8, ac: true, out: -1 }); const r1 = fBed(P, b1, false, 'v0'); beds.push(r1.bed); desks.push(r1.desk); LU.push(['bed', 'w', ...r1.L], ['bed', 'w', ...r1.bed.lamp]);
     const b2 = P.room('bed', 0, Du * .5, hu - .2, Du); P.cut('u', Du * .5, hu - 1.2, { kind: 'door', w: .9 }); P.cut('u', Du, (hu - .2) / 2, { kind: 'win', w: 1.8, ac: true, out: 1 }); const r2 = fBed(P, b2, false, 'v1'); beds.push(r2.bed); LU.push(['bed', 'w', ...r2.L], ['bed', 'w', ...r2.bed.lamp]);
@@ -1136,7 +1139,7 @@ function waterTower(x, z, h = 44, bowl = 27) {   // stem to h, bulb above it; th
   if (!OLD) for (const a of [0, Math.PI]) { const px = x + Math.cos(a) * (R0 + .1), pz = z + Math.sin(a) * (R0 + .1); F.cyl(px, yc - 2.6, pz, 2.6, 2.6, .25, GOLD, 16); F.box(px, yc - 1.3, pz, .35, 2.6, .35, 0x2a6a3a); F.box(px, yc + .5, pz, 1.2, .18, .18, GOLD, a + .4); F.box(px, yc + .5, pz, 1.2, .18, .18, GOLD, a - .4); }   // the emblem: gold disc, palm, crossed swords
   F.box(x, yc + rv - .1, z, .16, 3.1, .16, 0x3a3a3e); F.box(x, yc + rv + 1.4, z, .7, .06, .06, 0x3a3a3e); bulb('Tower beacon', [x, yc + rv + 3.15, z], [x, yc + rv + 3.6, z], { size: 4.5, lum: 30, r: .22, c: 'r', blink: [1.6, .55, .5] });   // aviation light on a 3 m mast, so the view from it clears the cap
   for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + .3, px = x + Math.cos(a) * 11, pz = z + Math.sin(a) * 11; F.box(px, 0, pz, .5, .5, .5, 0x2a2a2e); F.box(px, .5, pz, .4, .3, .4, 0x8a8c90); bulb('Floodlight', [px, .75, pz], [px - Math.cos(a) * .8, 1.4, pz - Math.sin(a) * .8], { size: 5, lum: 70, r: .2, c: 'c', night: true }); }
-  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + .78, px = x + Math.cos(a) * 2.8, pz = z + Math.sin(a) * 2.8; bulb('Stem light', [px, h - 7, pz], [px + Math.cos(a) * 1.5, h - 6, pz + Math.sin(a) * 1.5], { size: 3.2, lum: 40, r: .14, c: 'c', night: true }); }
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + .78, px = x + Math.cos(a) * 4.0, pz = z + Math.sin(a) * 4.0; bulb('Stem light', [px, h - 7, pz], [px + Math.cos(a) * 1.5, h - 6, pz + Math.sin(a) * 1.5], { size: 3.2, lum: 40, r: .14, c: 'c', night: true }); }
   occ.push([x - 2.7, 0, z - 2.7, x + 2.7, h - 5, z + 2.7, 0]);
   for (let k = 0; k < N; k++) { const a0 = -Math.PI / 2 + k / N * Math.PI, a1 = a0 + Math.PI / N, r = Math.max(Math.max(Math.cos(a0), Math.cos(a1)) * R0, 5.4), y0 = yc + Math.sin(a0) * rv, y1 = yc + Math.sin(a1) * rv; if (y1 > y0) occ.push([x - r, y0, z - r, x + r, y1, z + r, 0]); }   // one sight box per ring, so the beacon on top can see over the shell's edge
   navRect(x - 9.5, z - 9.5, x + 9.5, z + 9.5, 0);
@@ -1205,7 +1208,7 @@ function hall(spec) {
   for (const bt of baths) Pl.lights.push(bulb('Bathroom light', bt.L[0], bt.L[1], { size: 1.5, lum: 14, r: .07, c: 'c', open }));
   // the sign over the door
   const sw = Math.min(w - 4, 9); B.box(0, .3 + H - .9, -hd - .2, sw + .3, 1.3, .3, 0x0b0b0d); SG.at(x, 0, z, ry); SG.quad([-sw / 2, .3 + H - .8, -hd - .37], [sw / 2, .3 + H - .8, -hd - .37], [sw / 2, .3 + H + .3, -hd - .37], [-sw / 2, .3 + H + .3, -hd - .37], [0, 0, -1], COL[T.c].hex, uvH(T.k)); SG.at();
-  Pl.lights.push(bulb(T.door, W(0, .3 + H + .5, -hd - .3), W(0, .3 + H - .3, -hd - 2), { size: 3.4, lum: 28, r: .08, c: T.c, open }));
+  Pl.lights.push(bulb(T.door, W(0, spec.arcade ? H - .35 : .3 + H + .5, -hd - .3), W(0, 2.2, -hd - 1.6), { size: 3.4, lum: 28, r: .08, c: T.c, open }));
   bulb('Entrance light', W(0, 2.9, -hd - .5), W(0, 2.5, -hd - 1.8), { size: 2.0, lum: 20, r: .09, c: 'w', night: true, nav: true }); pool(...W(0, .32, -hd - 1.6), 5, .5, 'w');
   const a = W(-hw - .4, 0, -hd - .4), b = W(hw + .4, 0, hd + .4); navRect(a[0], a[2], b[0], b[2], 0); const e = W(0, 0, -hd - 1.2); navOpen(e[0] - 1.4, e[2] - 1.4, e[0] + 1.4, e[2] + 1.4, 1);
   const m = B.mesh(flatMat); m.frustumCulled = true; scene.add(m); GLS.at(); NE.at(); return Pl;
@@ -1219,7 +1222,7 @@ function recCentre(x, z, ry = 0, name = 'Recreation centre') {
   F.box(px, -.6, pz, pw, .6, pd, 0x6ab0d0); F.box(px, -.95, pz, pw - .2, .35, pd - .2, 0x4a90b8); for (const sd of [-1, 1]) { F.box(px + sd * (pw / 2 + .1), -.6, pz, .25, .9, pd + .3, 0xd0ccc0); F.box(px, -.6, pz + sd * (pd / 2 + .1), pw + .3, .9, .25, 0xd0ccc0); }
   for (let k = -2; k <= 2; k++) F.box(px + k * 2.2, -.1, pz, .06, .05, pd, 0xe0e0e0); for (const sd of [-1, 1]) { F.box(px + sd * (pw / 2 - .4), -.9, pz - pd / 2 + .6, .06, 1.6, .06, 0xc8c8c8); F.box(px + sd * (pw / 2 - .4), -.9, pz - pd / 2 + 1.2, .06, 1.6, .06, 0xc8c8c8); }
   for (let k = -3; k <= 3; k++) { const lx = px + k * 3; F.box(lx, 0, pz + pd / 2 + 2.2, .7, .35, 1.9, 0xe8e8e0); F.box(lx, .35, pz + pd / 2 + 1.6, .7, .6, .1, 0xe8e8e0); if (ch(.4)) { F.box(lx + 1.2, 0, pz + pd / 2 + 2.6, .1, 2.2, .1, 0x8a8c90); F.box(lx + 1.2, 2.2, pz + pd / 2 + 2.6, 2.0, .06, 2.0, pk([0xd84a3a, 0x2a5aa8, 0xe8c040]), .4); } }
-  const pl = W(px, pz); for (const lx of [-8, 0, 8]) { const q = W(px + lx, pz); bulb('Pool light', [q[0], -.3, q[1]], [q[0], .6, q[1]], { size: 3.5, lum: 30, r: .14, c: 'b', open: [8, 23.5] }); }
+  const pl = W(px, pz); for (const lx of [-8, 0, 8]) { const q = W(px + lx, pz); bulb('Pool light', [q[0], .2, q[1]], [q[0], .9, q[1]], { size: 3.5, lum: 30, r: .14, c: 'b', open: [8, 23.5] }); }
   for (const sd of [-1, 1]) { const q = W(px + sd * 13, pz - pd / 2 - 3); F.cyl(px + sd * 13, 0, pz - pd / 2 - 3, .1, .07, 5, 0x222224, 6); bulb('Pool deck light', [q[0], 5.4, q[1]], [q[0], 4.9, q[1]], { size: 2.6, lum: 30, r: .13, c: 'w', night: true, nav: true }); pool(q[0], .34, q[1], 8, .45, 'w'); }
   frame();
   occ.push([Math.min(W(-pw / 2, pz - pd / 2)[0], W(pw / 2, pz + pd / 2)[0]), -.9, Math.min(W(-pw / 2, pz - pd / 2)[1], W(pw / 2, pz + pd / 2)[1]), Math.max(W(-pw / 2, pz - pd / 2)[0], W(pw / 2, pz + pd / 2)[0]), .3, Math.max(W(-pw / 2, pz - pd / 2)[1], W(pw / 2, pz + pd / 2)[1]), 1]);
@@ -1265,7 +1268,7 @@ function gate(x, z, facing, name, main) {   // facing: unit vector pointing OUT 
   F.box(0, 0, -5.6, 6.4, .9, .5, 0x9a9488); F.box(0, .9, -5.6, 6.0, 1.3, .3, 0x1e6a3a); F.box(0, 1.0, -5.78, 5.4, 1.0, .02, 0xf0efe8); for (const sd of [-1, 1]) bulb('Sign light', W(sd * 2.6, 2.3, -5.9), W(sd * 1.8, 1.9, -6.6), { size: 1.8, lum: 14, r: .08, c: 'w', night: true });
   for (const sd of [-1, 1]) { F.cyl(sd * 8, .2, 0, .12, .08, 9, 0x222224, 6); F.box(sd * 7, 9, 0, 2.2, .1, .1, 0x222224); bulb('Gate light', W(sd * 6.1, 8.9, 0), W(sd * 6.1, 8.2, 0), { size: 3.2, lum: 60, r: .18, c: 'w', night: true, nav: true }); pool(...W(sd * 6.1, .22, 0), 11, .55, 'w'); }
   frame(); const d = W(0, 0, 2.6), i = W(0, 0, 3.4), g = addPlace('guard', { b: null, f: 0, door: [d[0], d[2]], inside: [i[0], i[2]], y: .45, udoor: [d[0], .45, d[2]], lobby: [d[0], .45, d[2]], spots: [[W(.3, 0, 1.2)[0], W(.3, 0, 1.2)[2]]], name: name || 'Gate' });
-  g.desks = [{ p: [W(.3, 0, 1.2)[0], W(.3, 0, 1.2)[2]], yaw: ry + Math.PI }]; bulb('Guardhouse light', W(0, 3.3, 0), W(0, 2.2, 1.0), { size: 1.8, lum: 18, r: .08, c: 'c', open: [0, 24] });
+  g.desks = [{ p: [W(.3, 0, 1.2)[0], W(.3, 0, 1.2)[2]], yaw: ry + Math.PI }]; bulb('Guardhouse light', W(0, 3.35, 2.55), W(0, 2.5, 3.3), { size: 1.8, lum: 18, r: .08, c: 'c', open: [0, 24] });
   const a = W(-1.3, 0, -2.6), b = W(1.3, 0, 2.6); navRect(Math.min(a[0], b[0]), Math.min(a[2], b[2]), Math.max(a[0], b[0]), Math.max(a[2], b[2]), 0);
   return g;
 }
@@ -1490,7 +1493,7 @@ put('Hartman Field', -640, 150, 90, 90, () => { const x = -640, z = 150; F.tex =
   const spots = []; for (let k = 0; k < 14; k++) spots.push([x + rr(-20, 30), z + rr(-30, 20)]); addPlace('park', { b: null, f: 0, door: [x - 30, z + 46], inside: [x - 30, z + 40], y: .24, udoor: [x - 30, .24, z + 46], lobby: [x - 30, .24, z + 46], spots, name: 'Hartman Field' }); });
 put('Bus park', -640, 60, 70, 40, () => { for (let k = 0; k < 3; k++) carport(-660 + k * 24, 50, 8, Math.PI / 2, .18); for (let k = 0; k < 8; k++) { const g = new Geo(false, 512); g.tex = 1; carInto(g, 'bus', k < 4 ? 0xf0c030 : 0xf0eee8); const m = g.mesh(flatMat); m.position.set(-676 + k * 7, .18, 74); m.rotation.y = Math.PI / 2; scene.add(m); } hall({ x: -612, z: 76, type: 'office', w: 16, d: 10, name: 'Bus park office', color: 0xe8e0d0 }); });
 put('Parking deck', 800, 120, 46, 30, () => parkingDeck(800, 120, 46, 30, 3));
-put('Gas station', -810, 300, 30, 24, () => { frame(-810, .18, 300, 0); F.box(0, 0, 0, 30, .05, 24, 0x3a3a3e); for (const a of [-1, 1]) for (const b of [-1, 1]) F.box(a * 9, 0, b * 6, .4, 5.4, .4, 0xd8d8d4); F.box(0, 5.4, 0, 26, .5, 16, 0x1e6a3a); F.box(0, 5.9, 0, 26.4, .9, 16.4, 0xf0efe8); for (const a of [-4, 4]) { F.box(a, 0, 0, 1.2, 1.9, .8, 0xd8d8d4); F.box(a, 1.0, 0, .4, .5, .85, 0x1e6a3a); } frame(); for (const a of [-7, 7]) bulb('Canopy light', [-810 + a, 5.5, 300], [-810 + a, 4.8, 300], { size: 2.6, lum: 40, r: .14, c: 'c', open: [0, 24] }); pool(-810, .22, 300, 14, .5, 'c'); occ.push([-823, 5.4, 292, -797, 6.8, 308, 0]); hall({ x: -810, z: 318, ry: Math.PI, type: 'market', w: 18, d: 10, name: 'Gas station shop', color: 0xf0efe8, trim: 0x1e6a3a }); });
+put('Gas station', -810, 300, 30, 24, () => { frame(-810, .18, 300, 0); F.box(0, 0, 0, 30, .05, 24, 0x3a3a3e); for (const a of [-1, 1]) for (const b of [-1, 1]) F.box(a * 9, 0, b * 6, .4, 5.4, .4, 0xd8d8d4); F.box(0, 5.4, 0, 26, .5, 16, 0x1e6a3a); F.box(0, 5.9, 0, 26.4, .9, 16.4, 0xf0efe8); for (const a of [-4, 4]) { F.box(a, 0, 0, 1.2, 1.9, .8, 0xd8d8d4); F.box(a, 1.0, 0, .4, .5, .85, 0x1e6a3a); } frame(); for (const a of [-7, 7]) bulb('Canopy light', [-810 + a, 5.25, 300], [-810 + a, 4.6, 300], { size: 2.6, lum: 40, r: .14, c: 'c', open: [0, 24] }); pool(-810, .22, 300, 14, .5, 'c'); occ.push([-823, 5.4, 292, -797, 6.8, 308, 0]); hall({ x: -810, z: 318, ry: Math.PI, type: 'market', w: 18, d: 10, name: 'Gas station shop', color: 0xf0efe8, trim: 0x1e6a3a }); });
 
 /* ---- villas on the mapped footprints (the NE rows), then the procedural fill along every street ---- */
 const PALS = [[0xf2efe8, 0x7a5a42], [0xeee9df, 0x8a6a4a], [0xf4f0ea, 0x6a4a3a], [0xe9e4d8, 0x9a7a5a]];
@@ -1845,20 +1848,20 @@ function setBall(b) { _m.makeScale(b.r, b.r, b.r).setPosition(b.pos); ballMesh.s
 bulbs.forEach(setBall);
 const KINDS = [...new Set(bulbs.map(b => b.kind))];
 /* you can only fly to the REACHN nearest lit bulbs: the count sets the distance */
-const REACHN = 36, REACHMIN = 4, REACHMAX = 2048, _rd = new Float32Array(NBU), reachList = []; let reachT = 0, reachD = 0;
+const REACHN = 36, REACHMIN = 2, REACHMAX = 2048, _rd = new Float32Array(NBU), reachList = []; let reachT = 0, reachD = 0;
 function stepReach(dt) {
   if ((reachT -= dt) > 0) return; reachT = trans ? .1 : .2; const p = camera.position; let n = 0;
   for (let i = 0; i < NBU; i++) { const b = bulbs[i]; b.d2 = b.pos.distanceToSquared(p); if (b !== cur && (b.lit > .1 || b.blink)) _rd[n++] = b.d2; }
   const arr = _rd.subarray(0, n); arr.sort(); let N = Math.min(n, FX.reach > 0 ? REACHN * 3 : REACHN), lim = n > N ? arr[N - 1] : 1e12, lo = -1; const N0 = N;
-  reachList.length = 0; let far = 0;
+  reachList.length = 0; let far = 0, nLit = 0;
   for (;;) {
     for (let i = 0; i < NBU; i++) {
       const b = bulbs[i]; if (b.d2 <= lo) continue; let ok = b.d2 <= lim && b !== cur;
       if (ok) { const los = blocked(p, b.pos); ok = los === 0 || (los === 2 && FX.ghost > 0); }   // only lights with a clear line from here
-      b.reach = ok; gRc[i] = ok ? 1 : 0; if (ok) { reachList.push(b); if (b.d2 > far) far = b.d2; }
+      b.reach = ok; gRc[i] = ok ? 1 : 0; if (ok) { reachList.push(b); if (b.d2 > far) far = b.d2; if (b.lit > .1 || b.blink) nLit++; }
     }
-    if (reachList.length >= REACHMIN || N >= n || N >= REACHMAX) break;   // nearly nothing in sight (a tower top, a closet): look further out so no light is a dead end
-    lo = lim; N = Math.min(n, N * 2); lim = arr[N - 1];
+    if (nLit >= REACHMIN || N >= n || N >= REACHMAX) break;   // nearly no lit light in sight (a tower top, a closet): look further out so no light is a dead end
+    lo = lim; N = Math.min(n, N * 2, REACHMAX); lim = arr[N - 1];
   }
   if (N > N0) { reachT *= 3; if (reachList.length > N0) { reachList.sort((a, b) => a.d2 - b.d2); for (let i = N0; i < reachList.length; i++) { reachList[i].reach = false; gRc[reachList[i].i] = 0; } reachList.length = N0; far = reachList[N0 - 1].d2; } }   // the wide search is dearer (refresh it less often) and still offers only the nearest lights
   reachD = Math.sqrt(far);
@@ -2392,7 +2395,7 @@ requestAnimationFrame(() => { document.getElementById('fade').style.opacity = 0;
 window.__redlight = {
   setDemo(v) { demo = !!v; demoT = 0; }, startDemo() { this.setDemo(true); }, stopDemo() { this.setDemo(false); },
   state: () => ({ score: jumps, mode: cur.kind, bulbs: NBU, kinds: KINDS.length, seen: bulbs.filter(b => b.seen).length, gems: gems.length, got }),
-  bulbs, gems, agents, places, pop, flocks, flags, crumbs, parked, queue, buildings, elevators, RG, CITY, nav: NAV, navPath, flying: () => !!trans, fx: FX, orbs, addOrb, setMode: m => { if (mode !== m) document.getElementById('mode').click(); }, spells: SPELLS, casts: () => casts, settle: n => { for (let k = 0; k < n; k++) stepCamera(.05); }, style: setStyle, follow: i => startFollow(agents[i]), following: () => follow && follow.id, stat, jump, pick, pickGem, collect, hop, camera, blocked, sim: (n, dt) => { for (let k = 0; k < n; k++) { T += dt; stepTraffic(T, dt); clock = (clock + dt * 24 / DAY) % 24; stepAgents(T, dt); } return clock; }, time: (h, ts) => { if (h != null) clock = h; if (ts) timeScale = ts; return clock; }, look: (y, p, f) => { yaw = y; pitch = p; if (f) fov = f; }
+  bulbs, gems, agents, places, pop, flocks, flags, crumbs, parked, queue, buildings, elevators, RG, CITY, nav: NAV, navPath, occ, flying: () => !!trans, fx: FX, orbs, addOrb, setMode: m => { if (mode !== m) document.getElementById('mode').click(); }, spells: SPELLS, casts: () => casts, settle: n => { for (let k = 0; k < n; k++) stepCamera(.05); }, style: setStyle, follow: i => startFollow(agents[i]), following: () => follow && follow.id, stat, jump, pick, pickGem, collect, hop, camera, blocked, sim: (n, dt) => { for (let k = 0; k < n; k++) { T += dt; stepTraffic(T, dt); clock = (clock + dt * 24 / DAY) % 24; stepAgents(T, dt); } return clock; }, time: (h, ts) => { if (h != null) clock = h; if (ts) timeScale = ts; return clock; }, look: (y, p, f) => { yaw = y; pitch = p; if (f) fov = f; }
 };
 </script>
 </body>
