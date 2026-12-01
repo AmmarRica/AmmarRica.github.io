@@ -79,6 +79,8 @@ navigation:
     url: /tilt-boy/
   - title: Red Light
     url: /red-light/
+  - title: Red Light · Saudia City
+    url: /red-light/saudia-city/
 
 future: true
 
