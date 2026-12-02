@@ -1230,7 +1230,7 @@ function hall(spec) {
   const m = B.mesh(flatMat); m.frustumCulled = true; scene.add(m); GLS.at(); NE.at(); return Pl;
 }
 /* ---------- recreation centre: club house hall, swimming pool with underwater lights, tennis courts, playground ---------- */
-function recCentre(x, z, ry = 0, name = 'Recreation centre') {
+function recCentre(x, z, ry = 0, name = 'Recreation centre', small = false) {   // small: club house, pool and playground only (fits a 72 x 56 block)
   const c = Math.cos(ry), s = Math.sin(ry), W = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c], yaw = ry;
   const club = hall({ x: W(0, -14)[0], z: W(0, -14)[1], ry: ry + Math.PI, type: 'club', w: 26, d: 14, name: name + ' club house', color: 0xe8e0cc });
   // pool: deck, water, lane ropes, ladders, loungers, underwater lights (cool blue)
@@ -1244,12 +1244,12 @@ function recCentre(x, z, ry = 0, name = 'Recreation centre') {
   occ.push([Math.min(W(-pw / 2, pz - pd / 2)[0], W(pw / 2, pz + pd / 2)[0]), -.9, Math.min(W(-pw / 2, pz - pd / 2)[1], W(pw / 2, pz + pd / 2)[1]), Math.max(W(-pw / 2, pz - pd / 2)[0], W(pw / 2, pz + pd / 2)[0]), .3, Math.max(W(-pw / 2, pz - pd / 2)[1], W(pw / 2, pz + pd / 2)[1]), 1]);
   { const a = W(-pw / 2 - .3, pz - pd / 2 - .3), b = W(pw / 2 + .3, pz + pd / 2 + .3); navRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), 0); }
   // two tennis courts with floodlights, a fence, and a playground
-  for (const sd of [-1, 1]) { const cx = sd * 29, cz = 2; frame(x, .3, z, ry); F.box(cx, -.02, cz, 18, .05, 36, 0x3a6a4a); F.box(cx, 0, cz, 11, .02, 24, 0x2a5a3a); for (const [dx, dz, ww, dd] of [[0, 12, 11, .1], [0, -12, 11, .1], [0, 0, 11, .1], [5.5, 0, .1, 24], [-5.5, 0, .1, 24], [4.1, 0, .1, 24], [-4.1, 0, .1, 24], [0, 6.4, 8.2, .1], [0, -6.4, 8.2, .1]]) F.box(cx + dx, .02, cz + dz, ww, .02, dd, 0xe8e8e0);
+  if (!small) for (const sd of [-1, 1]) { const cx = sd * 29, cz = 2; frame(x, .3, z, ry); F.box(cx, -.02, cz, 18, .05, 36, 0x3a6a4a); F.box(cx, 0, cz, 11, .02, 24, 0x2a5a3a); for (const [dx, dz, ww, dd] of [[0, 12, 11, .1], [0, -12, 11, .1], [0, 0, 11, .1], [5.5, 0, .1, 24], [-5.5, 0, .1, 24], [4.1, 0, .1, 24], [-4.1, 0, .1, 24], [0, 6.4, 8.2, .1], [0, -6.4, 8.2, .1]]) F.box(cx + dx, .02, cz + dz, ww, .02, dd, 0xe8e8e0);
     F.box(cx, 0, cz, 11.6, 1.0, .04, 0x2a2a2a); F.box(cx - 5.9, 0, cz, .1, 1.1, .1, 0x8a8c90); F.box(cx + 5.9, 0, cz, .1, 1.1, .1, 0x8a8c90);   // net
     for (const [fx, fz] of [[-8.5, -17.5], [8.5, -17.5], [-8.5, 17.5], [8.5, 17.5]]) { const q = W(cx + fx, cz + fz); floodTower(q[0], q[1], 12, W(cx, cz)[0], W(cx, cz)[1]); }
     for (let k = 0; k < 2; k++) { F.box(cx + (k ? 8.9 : -8.9), 0, cz, .06, 3.6, 36, 0x3a3a3e); F.box(cx, 0, cz + (k ? 17.9 : -17.9), 18, 3.6, .06, 0x3a3a3e); } frame();
     const a = W(cx - 9, cz - 18), b = W(cx + 9, cz + 18); occ.push([Math.min(a[0], b[0]), .3, Math.min(a[1], b[1]), Math.max(a[0], b[0]), 3.9, Math.max(a[1], b[1]), 1]); navRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), 0); }
-  playground(W(0, 26)[0], W(0, 26)[1], ry); basketCourt(W(-29, 30)[0], W(-29, 30)[1], ry);
+  playground(W(0, 26)[0], W(0, 26)[1], ry); basketCourt(W(small ? -26 : -29, small ? 8 : 30)[0], W(small ? -26 : -29, small ? 8 : 30)[1], ry);
   club.name = name; return club;
 }
 function playground(x, z, ry = 0) {
@@ -1294,6 +1294,25 @@ function poolArea(x, z, ry, name) {
   navRect(Math.min(a[0], b[0]) - .3, Math.min(a[1], b[1]) - .3, Math.max(a[0], b[0]) + .3, Math.max(a[1], b[1]) + .3, 0);
   const spots = []; for (let k = -4; k <= 4; k++) spots.push(W(px + k * 2.8, pz + pd / 2 + 2.2));
   const d = W(0, pd / 2 + 6.5), i = W(0, pd / 2 + 4.5); return addPlace('park', { b: null, f: 0, door: [d[0], d[1]], inside: [i[0], i[1]], y: .3, udoor: [d[0], .3, d[1]], lobby: [d[0], .3, d[1]], spots, name });
+}
+/* the central park round the water tower, as the 1980s aerial postcard shows it: lawns inside a loop road, a ring path round the tower,
+   curving walks, formal flower beds, a white tent canopy over the stage, globe lamps and benches */
+function centralPark(x, z, w, d) {
+  F.tex = 3; F.box(x, 0, z, w, .22, d, LAWN); F.tex = 0;
+  const tx = -10, tz = 71, path = (ax, az, bx, bz, pw = 2.2) => { const L = Math.hypot(bx - ax, bz - az); F.box((ax + bx) / 2, .22, (az + bz) / 2, L + pw * .4, .04, pw, 0xc8b8a0, -Math.atan2(bz - az, bx - ax)); for (let s_ = 0; s_ < L; s_ += 2) navRect(ax + (bx - ax) * s_ / L - 1.2, az + (bz - az) * s_ / L - 1.2, ax + (bx - ax) * s_ / L + 1.2, az + (bz - az) * s_ / L + 1.2, 1); };
+  const N = 16; for (let k = 0; k < N; k++) { const a0 = k / N * 6.283, a1 = (k + 1) / N * 6.283; path(tx + Math.cos(a0) * 30, tz + Math.sin(a0) * 30, tx + Math.cos(a1) * 30, tz + Math.sin(a1) * 30, 2.6); }   // the ring round the tower
+  for (const [ax, az] of [[x - w / 2 + 2, z - d / 2 + 2], [x + w / 2 - 2, z - d / 2 + 2], [x - w / 2 + 2, z + d / 2 - 2], [x + w / 2 - 2, z + d / 2 - 2]]) { const a = Math.atan2(az - tz, ax - tx); path(tx + Math.cos(a) * 30, tz + Math.sin(a) * 30, ax, az); }   // walks out to the corners
+  path(x - w / 2 + 2, z - d / 2 + 2, x + w / 2 - 2, z - d / 2 + 2); path(x - w / 2 + 2, z + d / 2 - 2, x + w / 2 - 2, z + d / 2 - 2); path(x - w / 2 + 2, z - d / 2 + 2, x - w / 2 + 2, z + d / 2 - 2); path(x + w / 2 - 2, z - d / 2 + 2, x + w / 2 - 2, z + d / 2 - 2);   // the perimeter walk
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const bx = x - w / 2 + 14 + i * 9, bz = z - d / 2 + 16 + j * 9; F.box(bx, .22, bz, 6.5, .3, 6.5, 0xd8d4c8); F.tex = 6; F.box(bx, .52, bz, 5.8, .2, 5.8, pk([0xd02a7a, 0xe0407a, 0xd84a2a, 0xe8c040, 0x24522a]), 0); F.tex = 0; }   // formal flower beds, NW quarter
+  { const sx = x + 24, sz = z + 40; F.box(sx, .22, sz, 22, .6, 16, 0xb8b0a0); for (const [a, b] of [[-11, -8], [11, -8], [-11, 8], [11, 8]]) F.box(sx + a, .22, sz + b, .2, 9, .2, 0x8a8c90); F.cyl(sx, 6.4, sz, 15, .4, 4.6, 0xf0efe8, 4); F.cyl(sx, 9.2, sz, .14, .1, 3, 0x8a8c90, 6);   // the stage under its white tent canopy
+    for (const k of [-6, 0, 6]) bulb('Stage light', [sx + k, 6.2, sz - 6], [sx + k, 5.4, sz - 4], { size: 2.2, lum: 20, r: .1, c: 'y', open: [17, 23] }); occ.push([sx - 11, .2, sz - 8, sx + 11, .9, sz + 8, 0]); navRect(sx - 11.5, sz - 8.5, sx + 11.5, sz + 8.5, 0); }
+  const spots = [];
+  for (let k = 0; k < N; k += 2) { const a = (k + .5) / N * 6.283, bx = tx + Math.cos(a) * 34, bz = tz + Math.sin(a) * 34; F.box(bx, .26, bz, 1.8, .07, .5, 0x3a2e24, -a + Math.PI / 2); F.box(bx, .34, bz, 1.8, .5, .06, 0x3a2e24, -a + Math.PI / 2); spots.push([bx + Math.cos(a) * .9, bz + Math.sin(a) * .9]);
+    const lx = tx + Math.cos(a + .2) * 33, lz = tz + Math.sin(a + .2) * 33; F.cyl(lx, .26, lz, .07, .07, 3.4, 0x1c1c1c, 6); F.cyl(lx, 3.45, lz, .36, .36, .6, 0xf0efe8, 10); bulb('Park light', [lx, 3.75, lz], [lx, 3.1, lz + .3], { size: 2.2, lum: 24, r: .16, c: 'c', night: true, nav: true }); pool(lx, .27, lz, 6, .5, 'w'); }   // benches and globe lamps round the ring
+  for (let i = 0; i < 46; i++) { const px = x + rr(-w / 2 + 4, w / 2 - 4), pz = z + rr(-d / 2 + 4, d / 2 - 4); const dt = Math.hypot(px - tx, pz - tz); if (dt < 36 || (px > x + 10 && pz > z + 28) || (px < x - w / 2 + 44 && pz < z - d / 2 + 44)) continue; if (ch(.55)) palm(px, pz, .22, rr(1.0, 1.5)); else neem(px, pz, .22); }
+  for (let k = 0; k < 16; k++) spots.push([x + rr(-w / 2 + 4, w / 2 - 4), z + rr(-d / 2 + 4, d / 2 - 4)]);
+  crumb(x - 20, z - 10, .26); crumb(x + 18, z + 6, .26);
+  return addPlace('park', { b: null, f: 0, door: [x, z + d / 2 - 1], inside: [x, z + d / 2 - 4], y: .26, udoor: [x, .26, z + d / 2 - 1], lobby: [x, .26, z + d / 2 - 1], spots, name: 'Saudia City park' });
 }
 /* a cricket ground: the South Asian community's field - oval, a rolled pitch, sightscreens, a boundary rope */
 function cricketGround(x, z, w, d, name = 'Cricket field') {
@@ -1422,7 +1441,7 @@ function parkOff(v) { if (v.off) return; v.off = true; const i = v.e.vs.indexOf(
 function sendBus(v, e, dir, s, route, after) { v.off = false; v.e = e; v.dir = dir; v.s = s; v.lane = 0; v.speed = 0; v.next = null; v.after = after; v.passed = false; e.vs.push(v); v.route = route; placeVehicle(v); }
 const edgeNode = (ne) => ne.t < ne.e.len / 2 ? ne.e.a : ne.e.b;
 function stepSchoolBus(t) {
-  if (!BUSP || !RG.edges.length) return; const B = schoolBus, day = Math.floor(t / DAY), ne = nearestEdge(-640, 95), home = ne.e, homeN = edgeNode(ne);
+  if (!BUSP || !RG.edges.length) return; const B = schoolBus, day = Math.floor(t / DAY), ne = nearestEdge(BUSP.door[0], BUSP.door[1] + 4), home = ne.e, homeN = edgeNode(ne);
   if (!B.buses.length) for (let k = 0; k < 6; k++) { const v = makeVehicle('bus', home, 1, Math.min(home.len - 1, ne.t), 0, 0xf0c030); v.max = 10; v.school = true; parkOff(v); B.buses.push(v); }
   if (B.state === 'parked' && clock >= 7.1 && clock < 8.5 && B.day !== day) {
     B.day = day; B.state = 'out';
@@ -1437,7 +1456,7 @@ function stepSchoolBus(t) {
   }
   else if (B.state === 'out' && B.buses.every(v => v.off)) B.state = 'away';
   else if (B.state === 'away' && clock >= 14.3 && clock < 15.5) {
-    B.state = 'back'; const gates = RG.nodes.filter(n => n.gate).sort((p, q) => ((p.x + 640) ** 2 + (p.z - 95) ** 2) - ((q.x + 640) ** 2 + (q.z - 95) ** 2)); let route = null;
+    B.state = 'back'; const gates = RG.nodes.filter(n => n.gate).sort((p, q) => ((p.x - BUSP.door[0]) ** 2 + (p.z - BUSP.door[1]) ** 2) - ((q.x - BUSP.door[0]) ** 2 + (q.z - BUSP.door[1]) ** 2)); let route = null;
     for (const g of gates) { route = routeEdges(g, m => m === homeN, true) || routeEdges(g, m => m === homeN, false); if (route && route.length) break; }   // in by the nearest gate that has a road to the bus park
     if (!route || !route.length) { B.state = 'parked'; return; }
     B.buses.forEach((v, k) => { const r0 = route[0]; sendBus(v, r0.e, r0.dir, Math.min(r0.e.len - 1, k * 13), route.slice(1), 'park'); });
@@ -1449,7 +1468,7 @@ function stepSchoolBus(t) {
       if (clock < 9.6 && v.speed > .5) for (let i = 0; i < AN; i++) { const a = agents[i]; if (a.pupil && a.act === 'bus' && a.doing && !a.away && (a.x - v.x) ** 2 + (a.z - v.z) ** 2 < 22 * 22) { a.away = true; a.hunger = Math.min(a.hunger, .3); } }   // children at a stop climb aboard as the bus passes
       const node = v.dir > 0 ? v.e.b : v.e.a; if (node.gate && v.s > v.e.len - 12) v.passed = true;
       if ((v.passed || !(v.route && v.route.length)) && !inPoly(v.x, v.z) && polyDist(v.x, v.z) > 70) parkOff(v); else if (clock >= 13.5 && clock < 14) parkOff(v);
-    } else if (v.after === 'park' && ((v.x + 640) ** 2 + (v.z - 88) ** 2 < 45 * 45 || clock >= 16.5 || clock < 14)) parkOff(v);
+    } else if (v.after === 'park' && ((v.x - BUSP.door[0]) ** 2 + (v.z - BUSP.door[1]) ** 2 < 45 * 45 || clock >= 16.5 || clock < 14)) parkOff(v);
   }
 }
 function stepTraffic(t, dt) {
@@ -1634,21 +1653,31 @@ function freeRect(cx, cz, w, d, ry, m = 2) {   // sample the footprint's corners
   return [x0, z0, x1, z1];
 }
 
-const SECT = (x, z) => (z < 20 ? 'N' : 'S') + (x < -290 ? 'W' : x < 290 ? 'C' : 'E');   // the compound's own sector codes (residents said "SW", "NE"; listings say "NC 10", "SE-7")
+/* the six sectors. The west|centre and centre|east lines are the two north-south boulevards; the north|south line is the central
+   boulevard (which swings south round the water tower and Star Market) and, east of the east roundabout, the road to Gate 3.
+   Fitted to 21 Wikimapia block codes (NC1-6 at x -295, SC1-1B at x -324, NC 11 at x 285, NE3-14 at x 366, NC 12-15 at z -35, SC1-1B at z 124). */
+const SECT_X1 = -356, SECT_X2 = 324, BLVD = [[-335, 76], [-240, 76], [-177, 134], [112, 134], [178, 76], [313, 74]];
+const sectZ = x => { if (x >= SECT_X2) return -63; if (x <= BLVD[0][0]) return 76; for (let i = 0; i + 1 < BLVD.length; i++) { const a = BLVD[i], b = BLVD[i + 1]; if (x <= b[0]) return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return 76; };
+const SECT = (x, z) => (z < sectZ(x) ? 'N' : 'S') + (x < SECT_X1 ? 'W' : x < SECT_X2 ? 'C' : 'E');   // the compound's own sector codes (residents said "SW", "NE"; listings say "NC 10", "SE-7")
 /* ---- the landmarks, placed first ---- */
 const landmarks = [], P = CITY.poi; let BUSP = null;
 const put = (name, x, z, w, d, fn) => { claim(x - w / 2 - 3, z - d / 2 - 3, x + w / 2 + 3, z + d / 2 + 3); const r = fn(); landmarks.push({ name, x, z }); return r; };
+/* like put, but slides the footprint about (up to `reach` metres) until it clears the roads and earlier claims; fn gets the final centre */
+const putFree = (name, x0, z0, w, d, fn, reach = 60) => { for (let r = 0; r <= reach; r += 10) for (let dx = -r; dx <= r; dx += 10) for (let dz = -r; dz <= r; dz += 10) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue; const x = x0 + dx, z = z0 + dz; if (freeRect(x, z, w, d, 0, 1.5)) return put(name, x, z, w, d, () => fn(x, z)); } console.warn('no room for ' + name); return null; };
 // Star Market and the water tower beside it, inside the service loop on the spine
-put('Water tower', P.starMarket[0] - 38, P.starMarket[1] + 4, 34, 34, () => waterTower(P.starMarket[0] - 38, P.starMarket[1] + 4));
-const star = put('Star Market', P.starMarket[0] + 10, P.starMarket[1] + 14, 46, 24, () => hall({ x: P.starMarket[0] + 10, z: P.starMarket[1] + 14, ry: Math.PI, type: 'market', w: 46, d: 24, name: 'Star Market', color: 0xeee8dc, trim: 0x9a4a30, arcade: true, h: 4.6 }));
-put("Fast Eddy's", P.starMarket[0] + 48, P.starMarket[1] + 14, 16, 12, () => hall({ x: P.starMarket[0] + 48, z: P.starMarket[1] + 14, ry: Math.PI, type: 'diner', w: 16, d: 12, name: "Fast Eddy's", color: 0xe8dcc4, trim: 0xb02a2a, arcade: true, open: [11, 24.5] }));   // burgers and pizza, "the place to frequent for any self-respecting Saudia City youngster"
-for (const [dx, w, nm, type, trim, open] of [[46, 12, 'Donut shop', 'diner', 0xd87a3a, [6.5, 23]], [62, 14, 'Chinese restaurant', 'diner', 0xb02a2a, [12, 23.5]], [78, 10, 'Dry cleaners', 'market', 0x2a5aa8, [8, 21]], [91, 10, 'Chemist', 'clinic', 0x1e6a3a, [8, 23]]]) if (freeRect(P.starMarket[0] + dx, P.starMarket[1] - 42, w, 14, 0, 0)) put(nm, P.starMarket[0] + dx, P.starMarket[1] - 42, w, 14, () => hall({ x: P.starMarket[0] + dx, z: P.starMarket[1] - 42, type, w, d: 14, name: nm, color: 0xece6d8, trim, open }));   // the rest of the 1990s strip
-put('Shawarma stand', P.starMarket[0] + 67, P.starMarket[1] + 14, 14, 12, () => hall({ x: P.starMarket[0] + 67, z: P.starMarket[1] + 14, ry: Math.PI, type: 'diner', w: 14, d: 12, name: 'Shawarma & broasted', color: 0xf4e8d0, trim: 0xd87a3a, arcade: true, open: [11, 24.5] }));   // "a little market next door with shawarma and broasted chicken"
-put('Bank', P.starMarket[0] + 20, P.starMarket[1] - 42, 30, 20, () => hall({ x: P.starMarket[0] + 20, z: P.starMarket[1] - 42, type: 'office', w: 26, d: 18, h: 5, name: 'Bank', color: 0xd8d0c0, trim: 0x2a4a7a, open: [8.5, 16.5] }));   // "Star Market, restaurants, and a bank"
-foodTruck(P.starMarket[0] - 14, P.starMarket[1] + 34, Math.PI / 2);   // the shawarma cart by the water tower
-for (let k = 0; k < 3; k++) carport(P.starMarket[0] - 10 + k * 17, P.starMarket[1] - 12, 6, 0, .18);
-for (const dx of [-20, 4, 28]) tLamp(P.starMarket[0] + dx, P.starMarket[1] - 20);   // sodium T-arm masts over the Star Market car park
-{ const sx = P.starMarket[0] + 36, sz = P.starMarket[1] - 24; F.box(sx, .18, sz, .5, 9.5, .5, 0x1e3a7a); F.box(sx, 6.5, sz, 3.6, 2.4, .6, 0x1e3a7a); SG.quad([sx - 1.7, 6.7, sz - .31], [sx + 1.7, 6.7, sz - .31], [sx + 1.7, 8.7, sz - .31], [sx - 1.7, 8.7, sz - .31], [0, 0, -1], 0xf0efe8, uvH(1)); SG.quad([sx + 1.7, 6.7, sz + .31], [sx - 1.7, 6.7, sz + .31], [sx - 1.7, 8.7, sz + .31], [sx + 1.7, 8.7, sz + .31], [0, 0, 1], 0xf0efe8, uvH(1)); bulb('Pylon sign', [sx, 9.2, sz], [sx + .8, 8.4, sz - 1.6], { size: 2.4, lum: 16, r: .1, c: 'b', open: [0, 24] }); }   // the tall blue-and-white STAR pylon
+// the centre, as Wikimapia users traced it: the water tower at (-10, 71) with the park north of it, Star Market 160 m west, the
+// gas station by the boulevard's bend, the shops between; the boulevard swings south round all of this
+const SM = [-175, 45];
+put('Water tower', -10, 71, 34, 34, () => waterTower(-10, 71));
+put('Saudia City park', -14, 48, 120, 144, () => centralPark(-14, 48, 120, 144));   // the big central park of the 1980s postcard: lawns, curving paths, flower beds, the tent canopy, the tower rising out of it
+const star = put('Star Market', SM[0], SM[1], 50, 26, () => hall({ x: SM[0], z: SM[1], ry: Math.PI, type: 'market', w: 50, d: 26, name: 'Star Market', color: 0xeee8dc, trim: 0x9a4a30, arcade: true, h: 4.6 }));
+put("Fast Eddy's", -135, 48, 16, 12, () => hall({ x: -135, z: 48, ry: Math.PI, type: 'diner', w: 16, d: 12, name: "Fast Eddy's", color: 0xe8dcc4, trim: 0xb02a2a, arcade: true, open: [11, 24.5] }));   // burgers and pizza, "the place to frequent for any self-respecting Saudia City youngster"
+put('Shawarma stand', -117, 48, 14, 12, () => hall({ x: -117, z: 48, ry: Math.PI, type: 'diner', w: 14, d: 12, name: 'Shawarma & broasted', color: 0xf4e8d0, trim: 0xd87a3a, arcade: true, open: [11, 24.5] }));   // "a little market next door with shawarma and broasted chicken"
+put('Donut shop', -101, 48, 12, 12, () => hall({ x: -101, z: 48, ry: Math.PI, type: 'diner', w: 12, d: 12, name: 'Donut shop', color: 0xece6d8, trim: 0xd87a3a, arcade: true, open: [6.5, 23] }));
+for (const [x, w, nm, type, trim, open] of [[-160, 26, 'Bank', 'office', 0x2a4a7a, [8.5, 16.5]], [-134, 14, 'Chinese restaurant', 'diner', 0xb02a2a, [12, 23.5]], [-119, 10, 'Dry cleaners', 'market', 0x2a5aa8, [8, 21]], [-107, 10, 'Chemist', 'clinic', 0x1e6a3a, [8, 23]]]) putFree(nm, x, 10, w, 16, (px, pz) => hall({ x: px, z: pz, type, w, d: 16, name: nm, color: 0xece6d8, trim, open }), 20);   // the rest of the 1990s strip, facing the shops across a little plaza
+foodTruck(-40, 96, Math.PI / 2);   // the shawarma cart by the water tower
+putFree('Star Market car park', -140, 92, 46, 14, (x, z) => { for (let k = 0; k < 2; k++) carport(x - 11 + k * 22, z, 7, 0, .18); for (const dx of [-16, 16]) tLamp(x + dx, z - 9); }, 20);   // sodium T-arm masts over the Star Market car park
+{ const sx = SM[0] + 30, sz = SM[1] + 22; F.box(sx, .18, sz, .5, 9.5, .5, 0x1e3a7a); F.box(sx, 6.5, sz, 3.6, 2.4, .6, 0x1e3a7a); SG.quad([sx - 1.7, 6.7, sz - .31], [sx + 1.7, 6.7, sz - .31], [sx + 1.7, 8.7, sz - .31], [sx - 1.7, 8.7, sz - .31], [0, 0, -1], 0xf0efe8, uvH(1)); SG.quad([sx + 1.7, 6.7, sz + .31], [sx - 1.7, 6.7, sz + .31], [sx - 1.7, 8.7, sz + .31], [sx + 1.7, 8.7, sz + .31], [0, 0, 1], 0xf0efe8, uvH(1)); bulb('Pylon sign', [sx, 9.2, sz], [sx + .8, 8.4, sz - 1.6], { size: 2.4, lum: 16, r: .1, c: 'b', open: [0, 24] }); }   // the tall blue-and-white STAR pylon
 // the hospital: Saudi Airlines Medical Services at the west edge, a gold-louvred block, with its car parks
 put('Saudi Airlines Medical Services', P.hospital[0] + 10, P.hospital[1] - 40, 40, 20, () => building({ x: P.hospital[0] + 10, z: P.hospital[1] - 40, w: 40, d: 20, floors: 5, kind: 'clinic', name: 'Saudia Medical', color: 0xc8a860, trim: 0x8a6a30 }));
 put('Clinic annex', P.hospital[0] + 10, P.hospital[1] + 4, 36, 16, () => hall({ x: P.hospital[0] + 10, z: P.hospital[1] + 4, type: 'clinic', w: 36, d: 16, name: 'Outpatient clinic', color: 0xe6dccb }));
@@ -1659,14 +1688,14 @@ if (freeRect(-818, 196, 56, 24, 0, 0)) put('Prince Sultan Aviation Academy', -81
 if (freeRect(P.hq[0] - 30, P.hq[1] - 16, 60, 26, 0, 0)) put('Saudia head office', P.hq[0] - 30, P.hq[1] - 16, 60, 26, () => building({ x: P.hq[0] - 30, z: P.hq[1] - 16, w: 60, d: 26, floors: 7, kind: 'office', name: 'Saudia head office', color: 0xd8c8a0, trim: 0x1e3a7a }));
 put('Housing office', P.hq[0] + 30, P.hq[1] + 30, 40, 18, () => building({ x: P.hq[0] + 30, z: P.hq[1] + 30, w: 40, d: 18, floors: 3, kind: 'office', name: 'Housing administration', color: 0xe8e0d0, trim: 0x7a5a42 }));
 // mosques
-put('Compound mosque', 790, -60, 60, 60, () => mosque(790, -60, -Math.PI / 2));   // the Jami' mosque by the east (Mosque) gate
+putFree('Compound mosque', 815, -113, 60, 60, (x, z) => mosque(x, z, -Math.PI / 2), 30);   // the Jami' mosque just inside the east wall by Gate 3, in the NE sector as residents said
 put('West mosque', -330, 215, 60, 60, () => mosque(-330, 215, Math.PI));
 // school and kindergartens
 put('Kindergarten', -110, 320, 44, 18, () => building({ x: -110, z: 320, w: 44, d: 18, floors: 2, kind: 'school', name: 'Kindergarten & day care', color: 0xf0e8d8, trim: 0x3a6a8a }));   // the school itself (PCS / SAIS) was outside the compound; children were bused from the bus park
 playground(-110, 352, 0);
 put('Playgroup', 300, -230, 36, 16, () => hall({ x: 300, z: -230, type: 'school', w: 36, d: 16, name: 'Playgroup', color: 0xf4ece0, trim: 0xd8a040 }));
 // recreation centres: one per sector plus the central one by the pitch; each has a club house, pool, tennis courts and a playground
-for (const [x, z, ry, nm] of [[110, 70, 0, 'SC 1 Rec Center'], [-600, -240, 0, 'NW 4 Rec Center'], [560, -230, 0, 'NE 8 Rec Center'], [-560, 300, Math.PI, "SW 6 Ladies' Rec Center"], [640, 330, Math.PI, 'SE 7 Gym & Rec Center'], [-180, -250, 0, 'NC 10 Rec Center'], [300, 330, Math.PI, 'SC 12 Rec Center']]) put(nm, x, z, 96, 76, () => recCentre(x, z, ry, nm));   // seven rec centres, one for women, each with its pool; residents knew them by sector and block
+for (const [x, z, ry, nm, small] of [[188, -118, 0, 'NC-10 Rec Center', true], [530, -369, 0, 'NE Rec Center · Sharks Pool', true], [390, 2, 0, 'Saudia Club', false], [-600, -240, 0, 'NW Rec Center', false], [-560, 300, Math.PI, "SW Ladies' Rec Center", false], [847, 60, Math.PI, 'SE-7 Gym & Rec Center', true], [300, 330, Math.PI, 'SC Rec Center', false]]) putFree(nm, x, z, small ? 72 : 96, small ? 56 : 76, (px, pz) => recCentre(px, pz, ry, nm, small), small ? 40 : 60);   // seven rec centres, one for women, each with its pool: NC-10, the old Sharks pool and the Saudia Club pool sit where Wikimapia users traced them
 // the ball field (mapped), with its floodlights
 for (const g of CITY.greens) if (g.kind === 'pitch') put('Ball field', g.x, g.z, g.w, g.d, () => { F.tex = 3; F.box(g.x, .1, g.z, g.w, .14, g.d, 0x1d3d24); F.tex = 0; for (let k = -2; k <= 2; k++) MK.flat(g.x, .25, g.z + k * g.d / 5, g.w - 6, .12, PAINT); MK.flat(g.x - g.w / 2 + 3, .25, g.z, .12, g.d - 6, PAINT); MK.flat(g.x + g.w / 2 - 3, .25, g.z, .12, g.d - 6, PAINT); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) floodTower(g.x + a * (g.w / 2 - 2), g.z + b * (g.d / 2 - 2), 18, g.x, g.z); for (const a of [-1, 1]) { F.box(g.x + a * (g.w / 2 - 4), .24, g.z, .12, 3.2, .12, 0x8a8a84); F.box(g.x + a * (g.w / 2 - 4), 2.4, g.z, .12, .12, 3, 0x8a8a84); } for (let k = 0; k < 6; k++) { F.box(g.x - g.w / 2 - 3, .18 + k * .4, g.z, .5 + k * .5, .4, g.d * .5, 0x3a3e46); } });
 // parks: the open greens between the sectors
@@ -1676,28 +1705,38 @@ for (const [x0, z0, w0, d0, nm] of [[-430, 60, 80, 62, 'West park'], [250, -80, 
 }
 if (freeRect(-700, 330, 70, 60, 0, 0)) put('Cricket field', -700, 330, 70, 60, () => cricketGround(-700, 330, 70, 60));
 // bus park, gas station, car service and a parking deck near the east gate
-// the baseball field the Americans built (Jeddah Youth Baseball League, from about 1983), with the school-bus park beside it
-put('Baseball field', -640, 150, 90, 90, () => { const x = -640, z = 150; F.tex = 3; F.box(x, .1, z, 90, .14, 90, 0x1d3d24); F.tex = 0; F.tex = 4; F.box(x - 12, .25, z + 12, 36, .04, 36, 0xa0784c, Math.PI / 4); F.tex = 0; F.box(x - 12, .3, z + 12, 24, .03, 24, 0x1d3d24, Math.PI / 4);
+// Hartman Field, the baseball ground the Americans built (Jeddah Youth Baseball League, from about 1983; the name is the one Wikimapia users gave it), with the school-bus park beside it
+put('Hartman Field', -452, -40, 170, 170, () => { const x = -452, z = -40; F.tex = 3; F.box(x, .1, z, 170, .14, 170, 0x1d3d24); F.tex = 0; F.tex = 4; F.box(x - 12, .25, z + 12, 36, .04, 36, 0xa0784c, Math.PI / 4); F.tex = 0; F.box(x - 12, .3, z + 12, 24, .03, 24, 0x1d3d24, Math.PI / 4);
   for (const [a, b] of [[0, 0], [12.7, 0], [12.7, -12.7], [0, -12.7]]) MK.flat(x - 30 + a, .32, z + 30 + b, .6, .6, 0xd8d8d0); F.cyl(x - 30 + 6.3, .3, z + 30 - 6.3, 2.5, 2.5, .25, 0xa0784c, 10);
   for (let k = 0; k < 7; k++) { const a = -Math.PI * .95 + k * .1; F.box(x - 30 + Math.cos(a) * 9, .3, z + 30 + Math.sin(a) * 9, .12, 6, .12, 0x8a8a84); } F.box(x - 30, 3.2, z + 30 + 9, 14, .06, .06, 0x8a8a84); F.box(x - 30 - 9, 3.2, z + 30, .06, .06, 14, 0x8a8a84);
   for (const [bx, bz, w] of [[x - 30 - 14, z + 30 + 4, 12], [x - 30 + 4, z + 30 + 14, 12]]) for (let k = 0; k < 5; k++) F.box(bx, .18 + k * .4, bz, w, .4, .5 + k * .5, 0x3a3e46);
   for (const [a, b] of [[-42, -40], [42, -40], [-42, 42], [42, 42]]) floodTower(x + a, z + b, 18, x - 12, z + 12);
-  const spots = []; for (let k = 0; k < 14; k++) spots.push([x + rr(-20, 30), z + rr(-30, 20)]); addPlace('park', { b: null, f: 0, door: [x - 30, z + 46], inside: [x - 30, z + 40], y: .24, udoor: [x - 30, .24, z + 46], lobby: [x - 30, .24, z + 46], spots, name: 'Baseball field' }); foodTruck(x - 44, z + 46, Math.PI / 2); });
-put('Bus park', -640, 60, 70, 40, () => { for (let k = 0; k < 3; k++) carport(-660 + k * 24, 50, 8, Math.PI / 2, .18); F.box(-640, .18, 90, 60, .14, 2.2, 0xd8d4c8); for (let k = 0; k < 4; k++) { F.box(-662 + k * 14, .32, 90.6, 1.8, .07, .5, 0x3a2e24); F.box(-662 + k * 14, .4, 90.85, 1.8, .5, .06, 0x3a2e24); } F.box(-612, .32, 88, .1, 2.8, .1, 0x3a3a3e); F.box(-612, 2.4, 88, 1.1, .6, .06, 0xf0c030); const bsp = []; for (let k = 0; k < 14; k++) bsp.push([-666 + k * 4, 89.2]); BUSP = addPlace('bus', { b: null, f: 0, door: [-640, 93], inside: [-640, 91.5], y: .32, udoor: [-640, .32, 93], lobby: [-640, .32, 93], spots: bsp, name: 'Bus park' }); navRect(-672, 88, -608, 91.3, 1); /* the kerb where the school buses load (the school itself, SAIS, was outside the compound) */ for (let k = 0; k < 6; k++) { const g = new Geo(false, 512); g.tex = 1; carInto(g, 'bus', k < 2 ? 0xf0c030 : 0xf0eee8); const m = g.mesh(flatMat); m.position.set(-676 + k * 7, .18, 74); m.rotation.y = Math.PI / 2; scene.add(m); } hall({ x: -612, z: 76, type: 'office', w: 16, d: 10, name: 'Bus park office', color: 0xe8e0d0 }); });
+  F.tex = 4; F.box(x + 45, .25, z - 45, 36, .04, 36, 0xa0784c, Math.PI / 4); F.tex = 0; F.box(x + 45, .3, z - 45, 24, .03, 24, 0x1d3d24, Math.PI / 4); for (let k = 0; k < 2; k++) F.box(x + 45 + k * 16 - 8, .18, z - 45 - 28, 12, .4, .5, 0x3a3e46);   // a second, junior diamond
+  for (let k = 0; k < 7; k++) { const bx = x + 36 + k * 1.2 * 0, bz = z - 45 - 24; } for (const [a, b] of [[-80, -80], [80, -80], [-80, 80], [80, 80]]) { F.box(x + a, .18, z + b, .12, 3.8, 80 * .0 + .12, 0x3a3a3e); } for (let k = -80; k < 80; k += 4) { F.box(x + k, .18, z - 80, .06, 3.8, .06, 0x3a3a3e); F.box(x + k, .18, z + 80, .06, 3.8, .06, 0x3a3a3e); F.box(x - 80, .18, z + k, .06, 3.8, .06, 0x3a3a3e); F.box(x + 80, .18, z + k, .06, 3.8, .06, 0x3a3a3e); }   // chain-link fence round the complex
+  const spots = []; for (let k = 0; k < 14; k++) spots.push([x + rr(-20, 30), z + rr(-30, 20)]); addPlace('park', { b: null, f: 0, door: [x - 30, z + 46], inside: [x - 30, z + 40], y: .24, udoor: [x - 30, .24, z + 46], lobby: [x - 30, .24, z + 46], spots, name: 'Hartman Field' }); foodTruck(x - 44, z + 46, Math.PI / 2); });
+putFree('Bus park', -600, -20, 64, 40, (bx, bz) => { const x0 = bx - 640 - 0, z0 = bz - 70; const X = v => v + (bx + 640), Z = v => v + (bz - 70);   // the old bus park drawn about (-640, 70), shifted to wherever it found room
+  for (let k = 0; k < 3; k++) carport(X(-660 + k * 24), Z(50), 8, Math.PI / 2, .18); F.box(X(-640), .18, Z(90), 60, .14, 2.2, 0xd8d4c8); for (let k = 0; k < 4; k++) { F.box(X(-662 + k * 14), .32, Z(90.6), 1.8, .07, .5, 0x3a2e24); F.box(X(-662 + k * 14), .4, Z(90.85), 1.8, .5, .06, 0x3a2e24); } F.box(X(-612), .32, Z(88), .1, 2.8, .1, 0x3a3a3e); F.box(X(-612), 2.4, Z(88), 1.1, .6, .06, 0xf0c030); const bsp = []; for (let k = 0; k < 14; k++) bsp.push([X(-666 + k * 4), Z(89.2)]); BUSP = addPlace('bus', { b: null, f: 0, door: [X(-640), Z(93)], inside: [X(-640), Z(91.5)], y: .32, udoor: [X(-640), .32, Z(93)], lobby: [X(-640), .32, Z(93)], spots: bsp, name: 'Bus park' }); navRect(X(-672), Z(88), X(-608), Z(91.3), 1); /* the kerb where the school buses load (the school itself, SAIS, was outside the compound) */ for (let k = 0; k < 6; k++) { const g = new Geo(false, 512); g.tex = 1; carInto(g, 'bus', k < 2 ? 0xf0c030 : 0xf0eee8); const m = g.mesh(flatMat); m.position.set(X(-676 + k * 7), .18, Z(74)); m.rotation.y = Math.PI / 2; scene.add(m); } hall({ x: X(-612), z: Z(76), type: 'office', w: 16, d: 10, name: 'Bus park office', color: 0xe8e0d0 }); }, 60);
 put('Parking deck', 800, 120, 46, 30, () => parkingDeck(800, 120, 46, 30, 3)); tLamp(770, 120, Math.PI / 2); tLamp(830, 120, Math.PI / 2);
+putFree('Library', 228, 340, 24, 18, (x, z) => hall({ x, z, type: 'library', w: 24, d: 18, name: 'Library', color: 0xe8e0d0, trim: 0x3a6a8a, open: [8, 21] }), 30);   // "LIBRARY & Internet shop" on Wikimapia, SC sector
+putFree('Sewage treatment plant', 720, -320, 110, 130, (x, z) => { F.tex = 4; F.box(x, .1, z, 110, .14, 130, 0x6a6660); F.tex = 0; for (const [dx, dz] of [[-25, -30], [25, -30]]) { F.cyl(x + dx, .2, z + dz, 18, 18, 3.2, 0xb8b4ac, 20); F.cyl(x + dx, .2, z + dz, 16.5, 16.5, 3.3, 0x2a4a44, 20); F.box(x + dx, 3.4, z + dz, 38, .25, .6, 0x8a8c90, rr(0, 6.3)); } F.box(x - 10, .2, z + 30, 26, 2.6, 14, 0xd8d2c6); F.box(x - 10, 2.8, z + 30, 27, .3, 15, 0x8a6a4a); for (let k = 0; k < 4; k++) F.box(x + 20 + k * 6, .2, z + 30, 2.2, 2.2, 6, 0xe0e0dc); F.cyl(x + 40, .2, z + 10, .4, .4, 5, 0x8a8c90, 8); F.box(x, 1.2, z - 2, 90, .3, .3, 0x8a8c90); occ.push([x - 23, .2, z + 23, x + 3, 3, z + 37, 0]); navRect(x - 55, z - 65, x + 55, z + 65, 0); for (const [dx, dz] of [[-50, -60], [50, -60], [-50, 60], [50, 60]]) { F.cyl(x + dx, .2, z + dz, .1, .08, 7, 0x3a3a3e, 6); bulb('Plant light', [x + dx, 7.1, z + dz], [x + dx, 6.5, z + dz], { size: 2.6, lum: 30, r: .13, c: 'y', night: true }); } for (let k = -55; k <= 55; k += 4) { F.box(x + k, .2, z - 65, .06, 2.4, .06, 0x3a3a3e); F.box(x + k, .2, z + 65, .06, 2.4, .06, 0x3a3a3e); } for (let k = -65; k <= 65; k += 4) { F.box(x - 55, .2, z + k, .06, 2.4, .06, 0x3a3a3e); F.box(x + 55, .2, z + k, .06, 2.4, .06, 0x3a3a3e); } }, 40);   // the compound made its own water and treated its own sewage (NE corner, as traced)
+putFree('NC 7 cabin crew compound', -118, -152, 110, 64, (x, z) => { for (const dx of [-36, 0, 36]) building({ x: x + dx, z, w: 32, d: 14, floors: 3, kind: 'flat', name: 'NC 7', color: 0xeee9df, trim: 0x8a6a4a, elevator: false }); for (let k = -55; k <= 55; k += 4) { F.box(x + k, .18, z - 32, .06, 2.2, .06, 0x3a3a3e); F.box(x + k, .18, z + 32, .06, 2.2, .06, 0x3a3a3e); } F.box(x, .18, z - 32, 110, .06, .06, 0x3a3a3e, 0); for (const sd of [-1, 1]) F.box(x + sd * 55, .18, z, .06, 2.2, 64, 0x3a3a3e); F.box(x - 2, .18, z + 32, .3, 2.4, .3, 0xd8d2c6); F.box(x + 2, .18, z + 32, .3, 2.4, .3, 0xd8d2c6); bulb('Compound gate light', [x, 2.5, z + 32], [x, 2.1, z + 33.5], { size: 1.8, lum: 14, r: .08, c: 'w', night: true }); }, 30);   // the hostesses' compound: fenced blocks with their own gate, inside the city
+putFree('Flight attendants\' accommodation', 625, 345, 200, 80, (x, z) => { for (const dx of [-70, -23, 23, 70]) building({ x: x + dx, z, w: 36, d: 14, floors: 4, kind: 'flat', name: 'SE crew', color: 0xece8dc, trim: 0x7a5a42 }); for (let k = -100; k <= 100; k += 4) { F.box(x + k, .18, z - 40, .06, 2.2, .06, 0x3a3a3e); F.box(x + k, .18, z + 40, .06, 2.2, .06, 0x3a3a3e); } for (const sd of [-1, 1]) F.box(x + sd * 100, .18, z, .06, 2.2, 80, 0x3a3a3e); }, 40);   // the second crew compound, SE, as traced
+putFree('Saudia Catering camp', -500, 375, 130, 86, (x, z) => { for (const dz of [-28, 0, 28]) building({ x, z: z + dz, w: 110, d: 12, floors: 2, kind: 'office', name: 'Catering camp', color: 0xe6dccb, trim: 0x5a5a60, elevator: false }); }, 40);   // the airline's catering staff camp in the SW corner (three long blocks)
+putFree('Marketing & Sales HQ', -590, 330, 50, 26, (x, z) => building({ x, z, w: 50, d: 26, floors: 3, kind: 'office', name: 'Saudia Marketing & Sales', color: 0xd8c8a0, trim: 0x1e3a7a }), 30);
+putFree('Customer relations office', -708, -129, 30, 16, (x, z) => hall({ x, z, type: 'office', w: 30, d: 16, name: 'Saudia Customer Relations', color: 0xe0d4b8, trim: 0x1e3a7a, open: [7, 19] }), 30);
 { const x = 300, z = 455.5; frame(x, .18, z, Math.PI); F.box(-1.6, 0, 0, .08, 2.5, .08, 0x26282c); F.box(1.6, 0, 0, .08, 2.5, .08, 0x26282c); F.box(0, 2.5, .2, 3.6, .1, 1.5, 0x2a5aa8); F.box(0, .3, -.3, 3.2, 1.9, .04, 0x10141a); F.box(0, .45, .1, 2.4, .06, .4, 0x3a2e24); F.box(1.9, 0, -.5, .1, 2.8, .1, 0x3a3a3e); F.box(1.9, 2.3, -.5, .7, .5, .06, 0xf0efe8); frame(); bulb('Bus stop light', [x, 2.45, z], [x, 2.0, z - .5], { size: 1.6, lum: 12, r: .07, c: 'w', night: true }); }   // the SAPTCO stop on Al Rawdah Street: the public bus to Balad left from just outside the compound
-put('Gas station', -810, 300, 30, 24, () => { frame(-810, .18, 300, 0); F.box(0, 0, 0, 30, .05, 24, 0x3a3a3e); for (const a of [-1, 1]) for (const b of [-1, 1]) F.box(a * 9, 0, b * 6, .4, 5.4, .4, 0xd8d8d4); F.box(0, 5.4, 0, 26, .5, 16, 0x1e6a3a); F.box(0, 5.9, 0, 26.4, .9, 16.4, 0xf0efe8); for (const a of [-4, 4]) { F.box(a, 0, 0, 1.2, 1.9, .8, 0xd8d8d4); F.box(a, 1.0, 0, .4, .5, .85, 0x1e6a3a); } frame(); for (const a of [-7, 7]) bulb('Canopy light', [-810 + a, 5.25, 300], [-810 + a, 4.6, 300], { size: 2.6, lum: 40, r: .14, c: 'c', open: [0, 24] }); pool(-810, .22, 300, 14, .5, 'c'); occ.push([-823, 5.4, 292, -797, 6.8, 308, 0]); hall({ x: -810, z: 318, ry: Math.PI, type: 'market', w: 18, d: 10, name: 'Gas station shop', color: 0xf0efe8, trim: 0x1e6a3a }); });
+putFree('Gas station', -72, 108, 30, 24, (gx, gz) => { frame(gx, .18, gz, 0); F.box(0, 0, 0, 30, .05, 24, 0x3a3a3e); for (const a of [-1, 1]) for (const b of [-1, 1]) F.box(a * 9, 0, b * 6, .4, 5.4, .4, 0xd8d8d4); F.box(0, 5.4, 0, 26, .5, 16, 0x1e6a3a); F.box(0, 5.9, 0, 26.4, .9, 16.4, 0xf0efe8); for (const a of [-4, 4]) { F.box(a, 0, 0, 1.2, 1.9, .8, 0xd8d8d4); F.box(a, 1.0, 0, .4, .5, .85, 0x1e6a3a); } frame(); for (const a of [-7, 7]) bulb('Canopy light', [gx + a, 5.25, gz], [gx + a, 4.6, gz], { size: 2.6, lum: 40, r: .14, c: 'c', open: [0, 24] }); pool(-810, .22, 300, 14, .5, 'c'); occ.push([gx - 13, 5.4, gz - 8, gx + 13, 6.8, gz + 8, 0]); hall({ x: gx, z: gz + 18, ry: Math.PI, type: 'market', w: 18, d: 10, name: 'Gas station shop', color: 0xf0efe8, trim: 0x1e6a3a }); }, 30);
 
 /* ---- villas on the mapped footprints (the NE rows), then the procedural fill along every street ---- */
 const PALS = [[0xf2efe8, 0x7a5a42], [0xeee9df, 0x8a6a4a], [0xf4f0ea, 0x6a4a3a], [0xe9e4d8, 0x9a7a5a]];
-let nVillas = 0, nBlocks = 0; const secN = {}, blockNo = (x, z) => { const k = SECT(x, z); secN[k] = (secN[k] || 0) + 1; return k + ' ' + secN[k]; };
+let nVillas = 0, nBlocks = 0; const LOTS = [];   // every housing lot is claimed first, then numbered by sector in reading order (rows from the north, west to east), then built
 for (const f of CITY.footprints) {
   if (overlaps(f.x - f.w / 2, f.z - f.d / 2, f.x + f.w / 2, f.z + f.d / 2, 1)) continue;
   const along = f.w >= f.d, ry = along ? 0 : Math.PI / 2, lw = Math.max(f.w, f.d), ld = Math.min(f.w, f.d), pal = pk(PALS);
   // the door faces the nearest street
   let best = null, bd = 1e9; for (const sd of [0, Math.PI]) { const fx = f.x + Math.sin(ry + sd) * ld / 2 * (along ? 1 : 1), fz = f.z - Math.cos(ry + sd) * ld / 2; const d = nearRoad(fx, fz, 6) ? 0 : 1; if (d < bd) { bd = d; best = sd; } }
   claim(f.x - f.w / 2, f.z - f.d / 2, f.x + f.w / 2, f.z + f.d / 2);
-  villa({ x: f.x, z: f.z, ry: ry + (best || 0), w: Math.min(12, lw - 7), d: Math.min(11, ld - 6), lw, ld, floors: 2, color: pal[0], trim: pal[1], name: blockNo(f.x, f.z) }); nVillas++; 
+  LOTS.push({ kind: 'villa', x: f.x, z: f.z, ry: ry + (best || 0), w: Math.min(12, lw - 7), d: Math.min(11, ld - 6), lw, ld, pal });
 }
 const segs = []; for (const r of DRIVE) if (r.cls !== 'arterial') for (let i = 0; i + 1 < r.pts.length; i++) segs.push({ r, a: r.pts[i], b: r.pts[i + 1] });
 segs.sort((p, q) => (q.r.w - p.r.w) || (Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]) - Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1])));
@@ -1714,12 +1753,18 @@ for (const sg of segs) {
       const cx = sg.a[0] + ux * s + px * off, cz = sg.a[1] + uz * s + pz * off;
       const rect = freeRect(cx, cz, lotW, lotD, ry, 1.5); if (!rect) continue; claim(...rect);
       const pal = PALS[(seq++) % PALS.length], sect = SECT(cx, cz);
-      if (block) { building({ x: cx, z: cz, w: 36, d: 14, floors: sect === 'SW' ? ri(4, 5) : ch(.7) ? 3 : 2, kind: 'flat', name: blockNo(cx, cz), color: pal[0], trim: pal[1] }); nBlocks++;
-        // carports along the street in front of the block
-        carport(cx - px * (lotD / 2 - 3.4), cz - pz * (lotD / 2 - 3.4), 8, -th + (sd < 0 ? Math.PI : 0), .18); }
-      else { villa({ x: cx, z: cz, ry, w: 12, d: 11, lw: 22, ld: 21, floors: 2, color: pal[0], trim: pal[1], name: blockNo(cx, cz) }); nVillas++; }
+      if (block) LOTS.push({ kind: 'block', x: cx, z: cz, floors: sect === 'SW' ? ri(4, 5) : ch(.7) ? 3 : 2, pal, cp: [cx - px * (lotD / 2 - 3.4), cz - pz * (lotD / 2 - 3.4), -th + (sd < 0 ? Math.PI : 0)] });
+      else LOTS.push({ kind: 'villa', x: cx, z: cz, ry, w: 12, d: 11, lw: 22, ld: 21, pal });
     }
   }
+}
+// number the lots the way the compound did: within each sector, rows from the north, west to east, so neighbours share a block number
+{ const secN = {}, row = l => Math.round((l.z + 420) / 56);
+  LOTS.sort((a, b) => { const sa = SECT(a.x, a.z), sb = SECT(b.x, b.z); if (sa !== sb) return sa < sb ? -1 : 1; const ra = row(a), rb = row(b); return ra !== rb ? ra - rb : (ra % 2 ? b.x - a.x : a.x - b.x); });
+  let last = null, blockN = 0, unit = 0;
+  for (const l of LOTS) { const sect = SECT(l.x, l.z), key = sect + ':' + row(l) + ':' + Math.floor(l.x / 90); if (key !== last) { last = key; secN[sect] = (secN[sect] || 0) + 1; blockN = secN[sect]; unit = 0; } unit++; const name = `${sect} ${blockN}-${unit}`;   // block, then the house or stair within it
+    if (l.kind === 'block') { building({ x: l.x, z: l.z, w: 36, d: 14, floors: l.floors, kind: 'flat', name, color: l.pal[0], trim: l.pal[1] }); nBlocks++; carport(l.cp[0], l.cp[1], 8, l.cp[2], .18); }
+    else { villa({ x: l.x, z: l.z, ry: l.ry, w: l.w, d: l.d, lw: l.lw, ld: l.ld, floors: 2, color: l.pal[0], trim: l.pal[1], name }); nVillas++; } }
 }
 /* ---- bus stops, vending machines, bins and yellow warning signs along the main internal roads ---- */
 for (const e of RG.edges) {
@@ -2346,7 +2391,7 @@ function drawClock() {
 const info = document.getElementById('info'), ret = document.getElementById('ret'), retL = ret.firstElementChild, hint = document.getElementById('hint');
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']; let hudTxt = '';
 function hud() {
-  const seen = bulbs.filter(b => b.seen).length, p = camera.position, sect = (p.z < 20 ? 'N' : 'S') + (p.x < -290 ? 'W' : p.x < 290 ? 'C' : 'E'), rd = nearestRoadName(p.x, p.z), flr = cur && cur.home ? (cur.home.f ? 'floor ' + cur.home.f : 'ground floor') : '', bAt = addrAt(p.x, p.z);
+  const seen = bulbs.filter(b => b.seen).length, p = camera.position, sect = SECT(p.x, p.z), rd = nearestRoadName(p.x, p.z), flr = cur && cur.home ? (cur.home.f ? 'floor ' + cur.home.f : 'ground floor') : '', bAt = addrAt(p.x, p.z);
   const hd = DIRS[((Math.round(Math.atan2(-Math.sin(yaw), Math.cos(yaw)) / (Math.PI / 4)) % 8) + 8) % 8];
   const hh = clock | 0, mm = (clock % 1) * 60 | 0, ph = clock < 5.5 ? 'night' : clock < 8 ? 'dawn' : clock < 12 ? 'morning' : clock < 17.5 ? 'day' : clock < 20 ? 'dusk' : 'night';
   const fa = follow, head = fa ? `<b>${fa.name}</b> · ${fa.job}<br>${stat(fa)}<br>hunger ${meter(fa.hunger)} · energy ${meter(fa.energy)}<br>lives ${fa.home.name} · ${fa.kid ? 'school' : 'works'}: ${fa.work.name}<br>${fa.car ? `car: ${fa.car.type}<br>` : ''}click a light to leave<br>` : `<b>${free ? 'Free flight' : cur.kind}</b><br>`;
