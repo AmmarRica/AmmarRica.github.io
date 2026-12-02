@@ -37,7 +37,13 @@
   .btn{position:fixed;right:12px;top:10px;background:var(--chip);border:var(--bd);color:var(--fg);font:inherit;
     letter-spacing:inherit;text-transform:inherit;padding:6px 10px;border-radius:var(--rad);cursor:pointer}
   .btn:hover{filter:brightness(1.25)}
-  #hop{top:46px}#fast{top:82px}#style{top:118px;color:var(--acc)}
+  #hop{top:46px}#fast{top:82px}#fly{top:118px}#style{top:154px;color:var(--acc)}
+  body.free #fly{color:var(--acc)}
+  #stick{position:fixed;left:18px;bottom:18px;width:120px;height:120px;border-radius:50%;border:var(--bd);background:rgba(0,0,0,.35);display:none;touch-action:none;z-index:5}
+  #knob{position:absolute;left:40px;top:40px;width:40px;height:40px;border-radius:50%;background:var(--chip);border:var(--bd);pointer-events:none}
+  #updn{position:fixed;right:18px;bottom:18px;display:none;flex-direction:column;gap:10px;z-index:5}
+  #updn button{width:56px;height:56px;border-radius:50%;background:var(--chip);border:var(--bd);color:var(--fg);font:inherit;touch-action:none;user-select:none}
+  body.free.touch #stick,body.free.touch #updn{display:flex}
   body[data-style=ink] #style,body[data-style=comix] #style{color:var(--acc)}
   #gem{position:fixed;pointer-events:none;color:#c66bff;text-shadow:0 0 8px #a020ff;transform:translate(-50%,-50%);white-space:nowrap;display:none}
   body:not([data-style=crt]) #gem{background:#1a0a2ad9;padding:2px 7px;text-shadow:none}
@@ -46,7 +52,7 @@
   #ret i{position:absolute;left:44px;top:6px;font-style:normal;white-space:nowrap;text-shadow:var(--glow);background:var(--chip);padding:var(--pad);border-radius:var(--rad)}
   #ret.gem{border-color:#c66bff;color:#c66bff}
   #info u{text-decoration:none;color:#a04cff}
-  #spells{top:154px}#mode{top:190px}
+  #spells{top:190px}#mode{top:226px}
   #orbs{left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;white-space:nowrap}
   #orbs i{width:16px;height:16px;border-radius:50%;border:2px solid var(--fg);box-sizing:border-box;display:inline-block}
   #orbs b{color:var(--acc);margin-left:6px}
@@ -70,6 +76,8 @@
 <button id="rand" class="btn">Random near</button>
 <button id="hop" class="btn">Next lamp ▸</button>
 <button id="fast" class="btn">Time ×1</button>
+<button id="fly" class="btn" title="G · WASD moves, Q/E down and up, shift is fast, arrows and the mouse look">Free fly</button>
+<div id="stick"><div id="knob"></div></div><div id="updn"><button id="upb">▲</button><button id="dnb">▼</button></div>
 <button id="style" class="btn">Style</button>
 <button id="spells" class="btn">Spells</button>
 <button id="mode" class="btn">Mode · Spells</button>
@@ -1977,6 +1985,21 @@ function stepReach(dt) {
 const lights = []; for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xffffff, 0, 55, 2); scene.add(l); lights.push(l); }
 
 const COAST = 1; let still = COAST, flow = 0, pYaw = 0, pPitch = 0, pFov = 0;
+/* free flight: the camera leaves the lights and goes where you steer it; time runs while you move, as on any flight */
+let free = false, fspd = 14, vUp = 0; const fvel = new THREE.Vector3(), _fw = new THREE.Vector3(), _fr = new THREE.Vector3(), _fv = new THREE.Vector3(), stickV = [0, 0];
+function setFree(on, quiet) {
+  if (free === !!on) return; free = !!on; document.body.classList.toggle('free', free); document.getElementById('fly').textContent = free ? 'Free fly · on' : 'Free fly';
+  if (free) { trans = null; follow = null; queue.length = 0; fvel.set(0, 0, 0); reachT = 0; hint.textContent = 'WASD · Q/E · shift fast · G lands'; hint.style.opacity = .8; setTimeout(() => { hint.style.opacity = 0; }, 3500); }
+  else if (!quiet) { let b = null, bd = 1e18; for (const q of bulbs) { if (!q.reach || (q.lit < .1 && !q.blink)) continue; const d = q.pos.distanceToSquared(camera.position); if (d < bd) { bd = d; b = q; } } if (!b) for (const q of bulbs) { if (q.lit < .1 && !q.blink) continue; const d = q.pos.distanceToSquared(camera.position); if (d < bd) { bd = d; b = q; } } if (b) { if (b === cur) cur = null; jump(b); } }   // land at the nearest light
+}
+function stepFree(dt) {
+  const sp = fspd * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 4 : 1) * (keys.has('ControlLeft') || keys.has('ControlRight') ? .3 : 1);
+  const f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0) + stickV[1], r = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) + stickV[0], u = (keys.has('KeyE') || keys.has('PageUp') || keys.has('Space') ? 1 : 0) - (keys.has('KeyQ') || keys.has('PageDown') ? 1 : 0) + vUp;
+  camera.getWorldDirection(_fw); _fr.set(-_fw.z, 0, _fw.x).normalize();
+  _fv.set(0, 0, 0).addScaledVector(_fw, f).addScaledVector(_fr, r); _fv.y += u; if (_fv.lengthSq() > 1) _fv.normalize(); _fv.multiplyScalar(sp);
+  fvel.lerp(_fv, 1 - Math.exp(-dt * 5)); camera.position.addScaledVector(fvel, dt); if (camera.position.y < .5) camera.position.y = .5;
+  return fvel.lengthSq() > .04;
+}
 const FLY = 2;        // flight speed multiplier over the first slow pace (about 13 m/s)
 const queue = [];   // lights clicked while flying: flown to in order once you arrive
 let running = false, cur = null, trans = null, yaw = 0, pitch = 0, fov = 68, jumps = 0, follow = null;
@@ -2249,14 +2272,14 @@ function hud() {
   const seen = bulbs.filter(b => b.seen).length, p = camera.position, sect = (p.z < 20 ? 'N' : 'S') + (p.x < -290 ? 'W' : p.x < 290 ? 'C' : 'E'), rd = nearestRoadName(p.x, p.z), flr = cur && cur.home ? (cur.home.f ? 'floor ' + cur.home.f : 'ground floor') : '', bAt = addrAt(p.x, p.z);
   const hd = DIRS[((Math.round(Math.atan2(-Math.sin(yaw), Math.cos(yaw)) / (Math.PI / 4)) % 8) + 8) % 8];
   const hh = clock | 0, mm = (clock % 1) * 60 | 0, ph = clock < 5.5 ? 'night' : clock < 8 ? 'dawn' : clock < 12 ? 'morning' : clock < 17.5 ? 'day' : clock < 20 ? 'dusk' : 'night';
-  const fa = follow, head = fa ? `<b>${fa.name}</b> · ${fa.job}<br>${stat(fa)}<br>hunger ${meter(fa.hunger)} · energy ${meter(fa.energy)}<br>lives ${fa.home.name} · ${fa.kid ? 'school' : 'works'}: ${fa.work.name}<br>${fa.car ? `car: ${fa.car.type}<br>` : ''}click a light to leave<br>` : `<b>${cur.kind}</b><br>`;
+  const fa = follow, head = fa ? `<b>${fa.name}</b> · ${fa.job}<br>${stat(fa)}<br>hunger ${meter(fa.hunger)} · energy ${meter(fa.energy)}<br>lives ${fa.home.name} · ${fa.kid ? 'school' : 'works'}: ${fa.work.name}<br>${fa.car ? `car: ${fa.car.type}<br>` : ''}click a light to leave<br>` : `<b>${free ? 'Free flight' : cur.kind}</b><br>`;
   const txt = head + `${hh < 10 ? '0' : ''}${hh}:${mm < 10 ? '0' : ''}${mm} ${ph} ${flow > .98 ? '▶' : running ? '▷ slowing' : '❚❚ frozen'} · ${pop.out} walking · ${pop.asleep} asleep${pop.riding ? ' · ' + pop.riding + ' in lifts' : ''}<br>${bAt ? bAt : inPoly(p.x, p.z) ? sect + ' sector' : 'outside the wall'}${rd ? ' · ' + rd : ''}${flr ? ' · ' + flr : ''} · ${hd}<br><u>◆ ${got}/${gems.length}</u> · lights ${seen}/${NBU} · ${reachList.length} in sight · ${reachD | 0} m`;
   if (txt !== hudTxt) info.innerHTML = hudTxt = txt;
   if (got === gems.length && gems.length) { hint.textContent = `all ${got} purple lights found`; hint.style.opacity = .9; }
 }
 function jump(b, instant) {
   if (!b || (b === cur && !follow)) return;
-  follow = null;
+  follow = null; if (free) setFree(false, true);
   const from = camera.position.clone(), dist = from.distanceTo(b.eye);
   cur = b; b.seen = true; jumps++; reachT = 0; if (FX.reach > 0) FX.reach--; if (SPELLS_ON && !instant) { if (mode) { const h = SKIP[ELEM[b.c]]; if (h) timeSkip(h); } else addOrb(b); }
   const fx = b.eye.x - b.pos.x, fz = b.eye.z - b.pos.z; let y1 = yaw, p1 = pitch;
@@ -2322,7 +2345,7 @@ function stepCamera(dt) {
     // any turn the flight itself needs is added a little each frame, so you stay free to look around while flying
     const de = e - (tr.e || 0); tr.e = e; yaw += (tr.y1 - tr.y0) * de; pitch = clamp(pitch + (tr.p1 - tr.p0) * de, -1.55, 1.55); vy = yaw; vp = pitch;
     if (k >= 1) trans = null;
-  } else if (follow) followCam(dt); else camera.position.copy(cur.eye);
+  } else if (follow) followCam(dt); else if (!free) camera.position.copy(cur.eye);
   if (!follow || trans) camera.rotation.set(vp, vy, roll);
   if (!(camera.position.x === camera.position.x && camera.position.y === camera.position.y && camera.position.z === camera.position.z)) { camera.position.copy(cur.eye); trans = null; }
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); setScale(); }
@@ -2441,10 +2464,17 @@ canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel
 canvas.addEventListener('pointerleave', () => { mouse = null; });
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey) fov = clamp(fov * Math.exp(e.deltaY * .01), 16, 95); else if (e.shiftKey && !e.deltaX) look(-e.deltaY * .6, 0); else look(-e.deltaX * .6, -e.deltaY * .6); }, { passive: false });
 const keys = new Set();
-addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'Space' || e.code === 'KeyR') { e.preventDefault(); randomJump(); } if (e.code === 'KeyF' || e.code === 'Enter') hop(); if (e.code === 'KeyV' && STYLES_ON) setStyle(styleI + 1); if (e.code === 'Escape' && follow) { const b = cur; jump(b); } });
+addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'KeyG') { e.preventDefault(); setFree(!free); return; } if (e.code === 'Escape' && free) { setFree(false); return; } if (e.code === 'Space' && free) { e.preventDefault(); return; } if (e.code === 'Space' || e.code === 'KeyR') { e.preventDefault(); randomJump(); } if (e.code === 'KeyF' || e.code === 'Enter') hop(); if (e.code === 'KeyV' && STYLES_ON) setStyle(styleI + 1); if (e.code === 'Escape' && follow) { const b = cur; jump(b); } });
 addEventListener('keyup', e => keys.delete(e.code));
 function randomJump() { if (trans) return; const c = bulbs.filter(b => b.reach && b !== cur && (b.lit > .1 || b.blink)); if (c.length) jump(c[Math.random() * c.length | 0]); }
 document.getElementById('rand').onclick = randomJump;
+document.getElementById('fly').onclick = () => setFree(!free);
+if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+{ const st = document.getElementById('stick'), kn = document.getElementById('knob'); let sid = null, sx = 0, sy = 0;
+  st.addEventListener('pointerdown', e => { sid = e.pointerId; st.setPointerCapture(sid); const r = st.getBoundingClientRect(); sx = r.left + 60; sy = r.top + 60; e.preventDefault(); });
+  st.addEventListener('pointermove', e => { if (e.pointerId !== sid) return; let dx = e.clientX - sx, dy = e.clientY - sy; const d = Math.hypot(dx, dy); if (d > 40) { dx *= 40 / d; dy *= 40 / d; } stickV[0] = dx / 40; stickV[1] = -dy / 40; kn.style.transform = `translate(${dx}px,${dy}px)`; });
+  const end = e => { if (e.pointerId !== sid) return; sid = null; stickV[0] = stickV[1] = 0; kn.style.transform = ''; }; st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
+  for (const [id, v] of [['upb', 1], ['dnb', -1]]) { const b = document.getElementById(id); b.addEventListener('pointerdown', e => { vUp = v; e.preventDefault(); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { if (vUp === v) vUp = 0; }); } }
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 /* ---------- start ---------- */
@@ -2458,10 +2488,11 @@ function tick(now) {
   if (!(fov > 10 && fov < 120)) fov = 68; if (yaw !== yaw) yaw = 0; if (pitch !== pitch) pitch = 0;   // self-heal if any input ever produced a bad value
   const rdt = clamp((now - last) / 1000, 0, .5), dt = Math.min(.05, rdt); last = now;
   const ks = 1.4 * dt * fov / 68;
-  if (keys.has('ArrowLeft') || keys.has('KeyA')) yaw += ks; if (keys.has('ArrowRight') || keys.has('KeyD')) yaw -= ks;
-  if (keys.has('ArrowUp') || keys.has('KeyW')) pitch = Math.min(1.55, pitch + ks); if (keys.has('ArrowDown') || keys.has('KeyS')) pitch = Math.max(-1.55, pitch - ks);
+  if (keys.has('ArrowLeft') || (!free && keys.has('KeyA'))) yaw += ks; if (keys.has('ArrowRight') || (!free && keys.has('KeyD'))) yaw -= ks;
+  if (keys.has('ArrowUp') || (!free && keys.has('KeyW'))) pitch = Math.min(1.55, pitch + ks); if (keys.has('ArrowDown') || (!free && keys.has('KeyS'))) pitch = Math.max(-1.55, pitch - ks);
+  const moving = free && stepFree(dt);
   if (keys.has('Equal') || keys.has('NumpadAdd')) fov = Math.max(16, fov * (1 - dt)); if (keys.has('Minus') || keys.has('NumpadSubtract')) fov = Math.min(95, fov * (1 + dt));
-  if (trans || follow || demo) still = 0; else still += rdt;   // the city only moves while you fly (or tail someone), then coasts for a second
+  if (trans || follow || demo || moving) still = 0; else still += rdt;   // the city only moves while you fly (or tail someone), then coasts for a second
   pYaw = yaw; pPitch = pitch; pFov = fov;
   flow = still >= COAST ? 0 : (1 - still / COAST) ** 2; running = flow > 0; const sd = dt * flow;
   if (running) for (let k = 0; k < timeScale; k++) { T += sd; stepTraffic(T, sd); }
@@ -2502,7 +2533,7 @@ requestAnimationFrame(() => { document.getElementById('fade').style.opacity = 0;
 window.__redlight = {
   setDemo(v) { demo = !!v; demoT = 0; }, startDemo() { this.setDemo(true); }, stopDemo() { this.setDemo(false); },
   state: () => ({ score: jumps, mode: cur.kind, bulbs: NBU, kinds: KINDS.length, seen: bulbs.filter(b => b.seen).length, gems: gems.length, got }),
-  bulbs, gems, agents, places, pop, flocks, flags, crumbs, parked, queue, buildings, elevators, RG, CITY, nav: NAV, navPath, occ, schoolBus, vehicles, flying: () => !!trans, fx: FX, orbs, addOrb, setMode: m => { if (mode !== m) document.getElementById('mode').click(); }, spells: SPELLS, casts: () => casts, settle: n => { for (let k = 0; k < n; k++) stepCamera(.05); }, style: setStyle, follow: i => startFollow(agents[i]), following: () => follow && follow.id, stat, jump, pick, pickGem, collect, hop, camera, blocked, sim: (n, dt) => { for (let k = 0; k < n; k++) { T += dt; stepTraffic(T, dt); clock = (clock + dt * 24 / DAY) % 24; stepAgents(T, dt); } return clock; }, time: (h, ts) => { if (h != null) clock = h; if (ts) timeScale = ts; return clock; }, look: (y, p, f) => { yaw = y; pitch = p; if (f) fov = f; }
+  bulbs, gems, agents, places, pop, flocks, flags, crumbs, parked, queue, buildings, elevators, RG, CITY, nav: NAV, navPath, occ, schoolBus, vehicles, flying: () => !!trans, fx: FX, orbs, addOrb, setMode: m => { if (mode !== m) document.getElementById('mode').click(); }, setFree, isFree: () => free, keys, spells: SPELLS, casts: () => casts, settle: n => { for (let k = 0; k < n; k++) stepCamera(.05); }, style: setStyle, follow: i => startFollow(agents[i]), following: () => follow && follow.id, stat, jump, pick, pickGem, collect, hop, camera, blocked, sim: (n, dt) => { for (let k = 0; k < n; k++) { T += dt; stepTraffic(T, dt); clock = (clock + dt * 24 / DAY) % 24; stepAgents(T, dt); } return clock; }, time: (h, ts) => { if (h != null) clock = h; if (ts) timeScale = ts; return clock; }, look: (y, p, f) => { yaw = y; pitch = p; if (f) fov = f; }
 };
 </script>
 </body>
