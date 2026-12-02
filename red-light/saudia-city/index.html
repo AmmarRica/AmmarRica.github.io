@@ -1109,6 +1109,7 @@ function carport(x, z, n, ry, y0 = 0) {   // n bays side by side along the local
   const w = n * 2.8, c = Math.cos(ry), s = Math.sin(ry), W = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
   frame(x, y0, z, ry); F.tex = 1; F.box(0, 2.6, 0, w + .4, .1, 5.6, 0x6a6e74); F.tex = 0; F.box(0, 2.3, 2.75, w + .4, .3, .12, 0x4a4e54);
   for (let k = 0; k <= n; k += 2) { F.box(-w / 2 + k * 2.8, 0, 2.5, .14, 2.6, .14, STEEL); F.box(-w / 2 + k * 2.8, 0, -2.5, .14, 2.6, .14, STEEL); }
+  for (const k of [-w / 2 - .5, w / 2 + .5]) { F.cyl(k, 0, 3.1, .09, .08, .95, 0xd02a2a, 6); F.cyl(k, .3, 3.1, .095, .095, .22, 0xf0efe8, 6); F.cyl(k, .72, 3.1, .095, .095, .22, 0xf0efe8, 6); }   // red-and-white bollards at the kerb
   frame();
   const a = W(-w / 2 - .2, -2.8), b = W(w / 2 + .2, 2.8); occ.push([Math.min(a[0], b[0]), y0 + 2.6, Math.min(a[1], b[1]), Math.max(a[0], b[0]), y0 + 2.7, Math.max(a[1], b[1]), 0]);
   navRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), 3);
@@ -1362,13 +1363,14 @@ function buildRoadGraph(roads) {
   }
   for (const s of segs) {
     const A = nodeAt(s.a[0], s.a[1]), B = nodeAt(s.b[0], s.b[1]); if (A === B) continue; const len = Math.hypot(B.x - A.x, B.z - A.z); if (len < .5) continue;
-    const e = { id: RG.edges.length, a: A, b: B, len, dx: (B.x - A.x) / len, dz: (B.z - A.z) / len, w: s.r.w || 7, lanes: s.r.lanes || 2, oneWay: !!s.r.oneWay, name: s.r.name || '', speed: s.r.speed || 9, bump: !!s.r.bump, arterial: !!s.r.arterial, ri: s.ri, vs: [] };
+    const e = { id: RG.edges.length, a: A, b: B, len, dx: (B.x - A.x) / len, dz: (B.z - A.z) / len, w: s.r.w || 7, lanes: s.r.lanes || 2, oneWay: !!s.r.oneWay, name: s.r.name || '', speed: s.r.speed || 9, bump: !!s.r.bump, arterial: s.r.cls === 'arterial', loop: !!s.r.island, ri: s.ri, vs: [] };
     RG.edges.push(e); A.edges.push(e); B.edges.push(e);
   }
 }
 const edgePt = (e, s, off) => [e.a.x + e.dx * s - e.dz * off, e.a.z + e.dz * s + e.dx * off];   // off > 0 = right of a->b travel
 const addrAt = (x, z) => { for (const b of buildings) { const h = Math.max(b.w, b.d) / 2 + 5; if (Math.abs(x - b.x) <= h && Math.abs(z - b.z) <= h && b.name) return b.name; } return ''; };   // the block address, as residents gave it ("NE 8", "SW 12")
-const nearestRoadName = (x, z) => { let best = '', bd = 1e9; for (const e of RG.edges) { const t = clamp(((x - e.a.x) * e.dx + (z - e.a.z) * e.dz), 0, e.len), px = e.a.x + e.dx * t, pz = e.a.z + e.dz * t, d = (px - x) ** 2 + (pz - z) ** 2; if (d < bd && e.name) { bd = d; best = e.name; } } return best; };
+const nearestRoadName = (x, z) => { let best = null, bd = 1e9; for (const e of RG.edges) { const t = clamp(((x - e.a.x) * e.dx + (z - e.a.z) * e.dz), 0, e.len), px = e.a.x + e.dx * t, pz = e.a.z + e.dz * t, d = (px - x) ** 2 + (pz - z) ** 2; if (d < bd) { bd = d; best = e; } } if (!best) return '';
+  const r = DRIVE[best.ri], n = best.lanes || 1, kind = r && r.pair ? `${n}+${n} lanes · median` : best.oneWay ? `${n} lane${n > 1 ? 's' : ''} one-way` : n <= 1 ? 'service road' : `${n} lanes`; return [best.name, bd < 40 * 40 ? kind : ''].filter(Boolean).join(' · '); };   // the road you are on or beside, and how it is laid out
 
 /* ---------- traffic on the graph ---------- */
 const vehicles = [];
@@ -1376,7 +1378,7 @@ const tailPoolGeo = new THREE.PlaneGeometry(7, 7).rotateX(-Math.PI / 2);
 const headPoolGeo = new THREE.PlaneGeometry(7, 13).rotateX(-Math.PI / 2), headPoolMat = new THREE.MeshBasicMaterial({ map: radTex, color: 0xb4d2ff, opacity: .55, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
 function makeVehicle(type, e, dir, s, lane, col) {
   const g = new Geo(false, 512), info = carInto(g, type, col || carCol(type)), mesh = g.mesh(flatMat); scene.add(mesh);
-  const v = { mesh, type, len: info.len, e, dir, s, lane, speed: 0, max: 0, tails: [], wait: 0, x: 0, z: 0 };
+  const v = { id: vehicles.length, mesh, type, len: info.len, e, dir, s, lane, speed: 0, max: 0, tails: [], wait: 0, x: 0, z: 0 };
   for (const t of info.tails) v.tails.push(bulb(type === 'bike' ? 'Bike light' : type === 'bus' ? 'Bus tail light' : type === 'taxi' ? 'Taxi tail light' : 'Tail light', t, [t[0], t[1] + .12, t[2] + .55], { par: mesh, size: type === 'bike' ? 1 : 1.5, lum: 7, r: type === 'bike' ? .05 : .085 }));
   for (const h of info.heads) bulb('Headlight', h, [h[0], h[1] + .1, h[2] - .6], { par: mesh, c: 'c', size: type === 'bike' ? 1.2 : 2, lum: type === 'bike' ? 6 : 16, r: type === 'bike' ? .05 : .09 });
   if (type !== 'bike') { const hp = new THREE.Mesh(headPoolGeo, headPoolMat); hp.position.set(0, .06, -info.len / 2 - 5.2); hp.renderOrder = 2; mesh.add(hp); const pm = new THREE.Mesh(tailPoolGeo, tailPoolMat); pm.position.set(0, .06, info.len / 2 + 2.6); pm.renderOrder = 2; mesh.add(pm); }
@@ -1419,8 +1421,8 @@ const schoolBus = { buses: [], state: 'parked', day: -1 };
 function parkOff(v) { if (v.off) return; v.off = true; const i = v.e.vs.indexOf(v); if (i >= 0) v.e.vs.splice(i, 1); v.mesh.position.set(0, -120, 6000); v.speed = 0; v.route = null; v.next = null; }
 function sendBus(v, e, dir, s, route, after) { v.off = false; v.e = e; v.dir = dir; v.s = s; v.lane = 0; v.speed = 0; v.next = null; v.after = after; v.passed = false; e.vs.push(v); v.route = route; placeVehicle(v); }
 const edgeNode = (ne) => ne.t < ne.e.len / 2 ? ne.e.a : ne.e.b;
-function stepSchoolBus() {
-  if (!BUSP || !RG.edges.length) return; const B = schoolBus, day = Math.floor(T / DAY), ne = nearestEdge(-640, 95), home = ne.e, homeN = edgeNode(ne);
+function stepSchoolBus(t) {
+  if (!BUSP || !RG.edges.length) return; const B = schoolBus, day = Math.floor(t / DAY), ne = nearestEdge(-640, 95), home = ne.e, homeN = edgeNode(ne);
   if (!B.buses.length) for (let k = 0; k < 6; k++) { const v = makeVehicle('bus', home, 1, Math.min(home.len - 1, ne.t), 0, 0xf0c030); v.max = 10; v.school = true; parkOff(v); B.buses.push(v); }
   if (B.state === 'parked' && clock >= 7.1 && clock < 8.5 && B.day !== day) {
     B.day = day; B.state = 'out';
@@ -1451,7 +1453,7 @@ function stepSchoolBus() {
   }
 }
 function stepTraffic(t, dt) {
-  stepSchoolBus();
+  stepSchoolBus(t); stepSignals(t);
   for (const v of vehicles) {
     if (v.off) continue;
     const e = v.e; if (!v.next) v.next = nextEdge(v);
@@ -1460,22 +1462,39 @@ function stepTraffic(t, dt) {
     if (junction && rem < 14) target = Math.min(target, turning ? 3.5 : 5.5);                       // slow into the crossing
     if (e.bump) { const bs = e.len / 2; const d = Math.abs((v.dir > 0 ? v.s : e.len - v.s) - bs); if (d < 6) target = Math.min(target, 2.2 + d * .5); }   // a speed hump mid-block
     if (node.gate && rem < 10) target = Math.min(target, 2.5);
+    if (node.sig && rem < 13 && rem > 1.5) { const st = sigState(Math.abs(e.dx) > Math.abs(e.dz) ? 'EW' : 'NS', t); if (st === 'r' || (st === 'y' && rem > 6)) target = Math.min(target, Math.max(0, (rem - 2.2) * .7)); }   // stop at the line on red
     if (FX.stop > 0) target = 0;
     const { gap } = gapAhead(v); if (gap < 40) target = Math.min(target, gap < .5 ? 0 : Math.sqrt(5 * Math.max(0, gap - .5)));
-    // give way at junctions: if another car is inside the junction box, wait
-    if (junction && rem < 4 && v.speed < 2) { let busy = false; for (const o of node.edges) for (const q of o.vs) { if (q === v) continue; const qs = q.dir > 0 ? q.s : o.len - q.s; const qrem = o.len - (q.dir > 0 ? q.s : o.len - q.s); if ((o.a === node ? qs < 6 : qrem < 6) && q.speed > .5) { busy = true; break; } } if (busy) target = 0; }
+    // right of way at junctions without signals: yield to a car already in the box or leaving it, and, when entering a roundabout,
+    // to anything circulating toward the entry; never to another car that is itself still waiting to arrive. A car that has waited
+    // ten seconds for nothing pushes through (so no ring of cars can wait on each other for ever).
+    if (junction && !node.sig && rem < 7 && rem > .6 && !(v.push > 0)) { let busy = false; const entering = v.next && v.next.e.loop && !e.loop;
+      for (const o of node.edges) { for (const q of o.vs) { if (q === v) continue; const qs = q.dir > 0 ? q.s : o.len - q.s, qrem = o.len - qs, leaving = (q.dir > 0 ? o.a : o.b) === node;
+        if (leaving ? (qs < 6 && q.speed > .3) : (qrem < 1.2 && q.speed > .3) || (entering && o.loop && qrem < 16 && q.speed > .3)) { busy = true; break; } } if (busy) break; }
+      if (busy) target = Math.min(target, Math.max(0, (rem - 1.4) * 1.2)); }
+    if (v.speed < .2 && !(node.sig && rem < 13)) { if ((v.wait += dt) > 10) { v.push = 5; v.wait = 0; } } else if (v.speed > 1) v.wait = 0; if (v.push > 0) v.push -= dt;
     const brake = target < v.speed - .05 || v.speed < .4;
     v.speed += clamp(target - v.speed, -8 * dt, 2.4 * dt); if (v.speed < 0) v.speed = 0;
     v.s += v.speed * dt;
-    if (v.s >= e.len) { const n = v.next; v.next = null; e.vs.splice(e.vs.indexOf(v), 1); v.s = Math.max(0, v.s - e.len); v.e = n.e; v.dir = n.dir; v.lane = Math.min(v.lane, Math.max(0, (n.e.oneWay ? n.e.lanes : n.e.lanes / 2) - 1) | 0); n.e.vs.push(v); if (n.e === e && v.dir !== n.dir) v.s = 0; }
+    if (v.s >= e.len) { const n = v.next; v.next = null; e.vs.splice(e.vs.indexOf(v), 1); const endN = v.dir > 0 ? e.b : e.a;
+      if (endN.edges.length === 1 && !v.school && respawn(v)) { /* the road runs off the map: this car leaves and another comes in elsewhere */ }
+      else { v.s = Math.max(0, v.s - e.len); v.e = n.e; v.dir = n.dir; v.lane = Math.min(v.lane, Math.max(0, (n.e.oneWay ? n.e.lanes : n.e.lanes / 2) - 1) | 0); n.e.vs.push(v); if (n.e === e && v.dir !== n.dir) v.s = 0; } }
     placeVehicle(v);
     const on = brake ? 1 : .42; for (const b of v.tails) b.on += (on - b.on) * Math.min(1, dt * 14);
   }
 }
+/* a car that drove off the edge of the map comes back on a free stretch of the same kind of road */
+function respawn(v) {
+  const art = v.e.arterial; for (let k = 0; k < 24; k++) { const f = RG.edges[Math.random() * RG.edges.length | 0]; if (f.arterial !== art || f.len < 40 || (v.type === 'bus' && f.w < 7)) continue;
+    const dir = f.oneWay ? 1 : (Math.random() < .5 ? 1 : -1), lanes = f.oneWay ? f.lanes : Math.max(1, f.lanes / 2 | 0), lane = Math.random() * lanes | 0, s = 3; let clear = true;
+    for (const o of f.vs) if (o.dir === dir && o.lane === lane && Math.abs(o.s - s) < 16) { clear = false; break; } if (!clear) continue;
+    v.e = f; v.dir = dir; v.lane = lane; v.s = s; v.speed = f.speed * .5; v.next = null; f.vs.push(v); return true; }
+  return false;
+}
 /* seed the roads with cars in proportion to their length and class */
 function spawnTraffic(density = 1) {
   for (const e of RG.edges) {
-    const perLane = e.arterial ? e.len / 55 : e.len / 110, lanesPerDir = e.oneWay ? e.lanes : Math.max(1, e.lanes / 2 | 0);
+    const perLane = e.arterial ? e.len / 110 : e.len / 110, lanesPerDir = e.oneWay ? e.lanes : Math.max(1, e.lanes / 2 | 0);
     for (const dir of (e.oneWay ? [1] : [1, -1])) for (let lane = 0; lane < lanesPerDir; lane++) { let n = perLane * density; while (n > 0) { if (Math.random() < Math.min(1, n)) { const t = e.arterial ? (ch(.08) ? 'truck' : ch(.1) ? 'bus' : carType()) : (ch(.05) ? 'bus' : ch(.03) ? 'police' : ch(.06) ? 'bike' : carType()); const v = makeVehicle(t === 'bus' && e.w < 7 ? 'sedan' : t, e, dir, rr(0, e.len), lane); v.max = rr(e.speed * .85, e.speed * 1.15); } n -= 1; } }
   }
 }
@@ -1499,6 +1518,21 @@ const claim = (x0, z0, x1, z1) => placed.push([Math.min(x0, x1), Math.min(z0, z1
 
 /* ---- roads ---- */
 const ROADS = CITY.roads.filter(r => r.pts.length > 1), DRIVE = ROADS.filter(r => r.cls !== 'footway');
+/* dual carriageways: a one-way road with another one-way road running the other way beside it shares a median with it.
+   The compound's central boulevard between its two roundabouts and the arterials outside the wall are built this way. */
+const segLen = r => { let L = 0; for (let i = 1; i < r.pts.length; i++) L += Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]); return L; };
+function nearestOnRoad(o, x, z) {   // closest point on road o to (x, z): [dist, qx, qz, ux, uz]
+  let best = null; for (let i = 0; i + 1 < o.pts.length; i++) { const a = o.pts[i], b = o.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz; if (L2 < .1) continue; const t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / L2, 0, 1), qx = a[0] + dx * t, qz = a[1] + dz * t, d = Math.hypot(qx - x, qz - z); if (!best || d < best[0]) { const L = Math.sqrt(L2); best = [d, qx, qz, dx / L, dz / L]; } } return best;
+}
+for (const r of DRIVE) {
+  const L = segLen(r), a0 = r.pts[0], a1 = r.pts[r.pts.length - 1];
+  if (r.pts.length > 3 && Math.hypot(a0[0] - a1[0], a0[1] - a1[1]) < 2 && L < 250) { let cx = 0, cz = 0; for (const q of r.pts) { cx += q[0]; cz += q[1]; } cx /= r.pts.length; cz /= r.pts.length; let rad = 0; for (const q of r.pts) rad += Math.hypot(q[0] - cx, q[1] - cz); r.island = { x: cx, z: cz, rad: rad / r.pts.length - r.w / 2 - .5 }; continue; }   // a roundabout
+  if (!r.oneWay) continue;
+  let hits = 0, n = 0, sepSum = 0; const SEP = [5, 24], cnt = new Map();
+  for (let i = 0; i + 1 < r.pts.length; i++) { const a = r.pts[i], b = r.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l < 1) continue; const ux = dx / l, uz = dz / l;
+    for (let t = 5; t < l; t += 10) { const x = a[0] + ux * t, z = a[1] + uz * t; n++; let ok = false; for (const o of DRIVE) { if (o === r || !o.oneWay || o.island) continue; const q = nearestOnRoad(o, x, z); if (q && q[0] >= SEP[0] && q[0] <= SEP[1] && q[3] * ux + q[4] * uz < -.8 && (q[1] - x) * (-uz) + (q[2] - z) * ux < 0) { ok = true; sepSum += q[0]; cnt.set(o, (cnt.get(o) || 0) + 1); break; } } if (ok) hits++; } }
+  if (n && hits / n > .6) { r.pair = true; r.sep = sepSum / hits; r.w = Math.min(r.w, Math.max(5.5, r.sep - 2.0)); let best = null; for (const [o, c] of cnt) if (!best || c > cnt.get(best)) best = o; r.pairWith = best; }   // the other carriageway lies to the left of travel; leave room for a median
+}
 function streetLamp(x, z, ang, tall = 1) {   // black post with a cobra head reaching over the road; ang = direction of the arm
   const h = 8 * tall, ax_ = Math.cos(ang), az_ = Math.sin(ang);
   F.cyl(x, .18, z, .12, .08, h, 0x1a1a1c, 6); F.cyl(x, .18, z, .22, .14, .5, 0x1a1a1c, 6);
@@ -1512,16 +1546,24 @@ function drawRoad(r) {
     const a = r.pts[i], b = r.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < .3) continue; const ux = dx / L, uz = dz / L, px = -uz, pz = ux, th = Math.atan2(dz, dx), ry = -th, cx = (a[0] + b[0]) / 2, cz = (a[1] + b[1]) / 2;
     if (foot) { F.tex = 5; F.box(cx, .14, cz, L + .4, .06, w, PAVE, ry); F.tex = 0; for (let s = 0; s <= L; s += 1.6) navRect(a[0] + ux * s - 1.1, a[1] + uz * s - 1.1, a[0] + ux * s + 1.1, a[1] + uz * s + 1.1, 1); continue; }
     F.tex = 4; F.box(cx, 0, cz, L + w * .6, .12, w, ASPH, ry); F.tex = 0;
-    for (const sd of [-1, 1]) { F.box(cx + px * sd * (w / 2 + .15), 0, cz + pz * sd * (w / 2 + .15), L + w * .6, .2, .3, 0xd0ccc0, ry); F.tex = 7; F.box(cx + px * sd * (w / 2 + .3 + side / 2), 0, cz + pz * sd * (w / 2 + .3 + side / 2), L + w * .6, .18, side, PAVE, ry); F.tex = 0; }
-    if (r.cls === 'arterial') { for (let s = 0; s < L; s += 9) MK.flat(a[0] + ux * s + ux * 1.5, .13, a[1] + uz * s + uz * 1.5, 3, .16, PAINT, null); }
-    else if (w >= 7) { const g = new Geo(false, 64); for (let s = 4; s < L - 2; s += 8) { const x = a[0] + ux * s, z = a[1] + uz * s; MK.quad([x - ux * 1.5 - px * .08, .13, z - uz * 1.5 - pz * .08], [x + ux * 1.5 - px * .08, .13, z + uz * 1.5 - pz * .08], [x + ux * 1.5 + px * .08, .13, z + uz * 1.5 + pz * .08], [x - ux * 1.5 + px * .08, .13, z - uz * 1.5 + pz * .08], UP, PAINT); } }
+    for (const sd of [-1, 1]) { F.box(cx + px * sd * (w / 2 + .15), 0, cz + pz * sd * (w / 2 + .15), L + w * .6, .2, .3, 0xd0ccc0, ry); if (r.pair && sd < 0) continue; F.tex = 7; F.box(cx + px * sd * (w / 2 + .3 + side / 2), 0, cz + pz * sd * (w / 2 + .3 + side / 2), L + w * .6, .18, side, PAVE, ry); F.tex = 0; }   // a paired carriageway has the median on its left, not a pavement
+    // lane markings: a broken white line between lanes of the same direction, a broken centre line between opposing lanes,
+    // a solid white edge line on the right, a solid yellow edge on the median side of a dual carriageway
+    const lane = (off, dash, col) => { if (dash) { for (let s = 2 + (i * 7) % 4; s < L - 1; s += 9) MK.quad([a[0] + ux * s + px * (off - .07), .13, a[1] + uz * s + pz * (off - .07)], [a[0] + ux * (s + 3) + px * (off - .07), .13, a[1] + uz * (s + 3) + pz * (off - .07)], [a[0] + ux * (s + 3) + px * (off + .07), .13, a[1] + uz * (s + 3) + pz * (off + .07)], [a[0] + ux * s + px * (off + .07), .13, a[1] + uz * s + pz * (off + .07)], UP, col || PAINT); }
+      else MK.quad([a[0] + px * (off - .06), .13, a[1] + pz * (off - .06)], [b[0] + px * (off - .06), .13, b[1] + pz * (off - .06)], [b[0] + px * (off + .06), .13, b[1] + pz * (off + .06)], [a[0] + px * (off + .06), .13, a[1] + pz * (off + .06)], UP, col || PAINT); };
+    if (r.cls !== 'service') {
+      if (r.oneWay) { const n = Math.max(1, r.lanes || Math.round(w / 3.5)); for (let k = 1; k < n; k++) lane(-w / 2 + k * w / n, true); lane(w / 2 - .3, false); lane(-w / 2 + .3, false, r.pair ? 0xa08a30 : PAINT); }
+      else { lane(0, true); lane(w / 2 - .3, false); lane(-w / 2 + .3, false); }
+    }
+    // drains at the kerb and a manhole now and then
+    if (DET && !foot) for (let s = 11 + (i * 5) % 7; s < L - 4; s += 23) { const x = a[0] + ux * s, z = a[1] + uz * s; MK.quad([x - ux * .5 + px * (w / 2 - .5), .135, z - uz * .5 + pz * (w / 2 - .5)], [x + ux * .5 + px * (w / 2 - .5), .135, z + uz * .5 + pz * (w / 2 - .5)], [x + ux * .5 + px * (w / 2 - .12), .135, z + uz * .5 + pz * (w / 2 - .12)], [x - ux * .5 + px * (w / 2 - .12), .135, z - uz * .5 + pz * (w / 2 - .12)], UP, 0x121214); if (s % 46 < 23) MK.quad([x + ux * 5 - .35 + px * (w / 4), .135, z + uz * 5 - .35 + pz * (w / 4)], [x + ux * 5 + .35 + px * (w / 4), .135, z + uz * 5 - .35 + pz * (w / 4)], [x + ux * 5 + .35 + px * (w / 4), .135, z + uz * 5 + .35 + pz * (w / 4)], [x + ux * 5 - .35 + px * (w / 4), .135, z + uz * 5 + .35 + pz * (w / 4)], UP, 0x26262a); }
     if (r.bump && L > 40) { const s = L / 2, x = a[0] + ux * s, z = a[1] + uz * s; F.box(x, .12, z, 1.2, .1, w - .4, 0xc8a030, ry); for (let k = -w / 2 + .6; k < w / 2; k += 1.2) F.box(x + px * k, .22, z + pz * k, .6, .02, .6, 0x1a1a1c); }
     // navigation: the carriageway is dear to cross, the pavements cheap
     for (let s = 0; s <= L; s += 1.5) { const x = a[0] + ux * s, z = a[1] + uz * s; navRect(x - w / 2, z - w / 2, x + w / 2, z + w / 2, 7, true); }
     for (let s = 0; s <= L; s += 1.5) for (const sd of [-1, 1]) { const x = a[0] + ux * s + px * sd * (w / 2 + .3 + side / 2), z = a[1] + uz * s + pz * sd * (w / 2 + .3 + side / 2); navRect(x - side / 2, z - side / 2, x + side / 2, z + side / 2, 1, false); }
     // lamps every 30 m, alternating sides; arterials get tall masts on both sides
     const gap = r.cls === 'arterial' ? 36 : r.cls === 'service' ? 34 : 28;
-    for (let s = gap * .5, k = 0; s < L; s += gap, k++) { const sd = r.cls === 'arterial' ? 1 : (k % 2 ? 1 : -1), x = a[0] + ux * s + px * sd * (w / 2 + side + .3), z = a[1] + uz * s + pz * sd * (w / 2 + side + .3); if (r.cls !== 'arterial' && !inPoly(x, z)) continue; streetLamp(x, z, Math.atan2(-pz * sd, -px * sd), r.cls === 'arterial' ? 1.4 : 1); if (r.cls === 'arterial') streetLamp(a[0] + ux * s - px * (w / 2 + side + .3), a[1] + uz * s - pz * (w / 2 + side + .3), Math.atan2(pz, px), 1.4); }
+    if (!r.pair) for (let s = gap * .5, k = 0; s < L; s += gap, k++) { const sd = r.cls === 'arterial' ? 1 : (k % 2 ? 1 : -1), x = a[0] + ux * s + px * sd * (w / 2 + side + .3), z = a[1] + uz * s + pz * sd * (w / 2 + side + .3); if (r.cls !== 'arterial' && !inPoly(x, z)) continue; streetLamp(x, z, Math.atan2(-pz * sd, -px * sd), r.cls === 'arterial' ? 1.4 : .6); if (r.cls === 'arterial') streetLamp(a[0] + ux * s - px * (w / 2 + side + .3), a[1] + uz * s - pz * (w / 2 + side + .3), Math.atan2(pz, px), 1.4); }
     // trees between the lamps on the inside roads
     if (r.cls !== 'arterial') for (let s = gap * .5 + gap / 2, k = 0; s < L; s += gap, k++) { const sd = k % 2 ? -1 : 1, x = a[0] + ux * s + px * sd * (w / 2 + side + 1.0), z = a[1] + uz * s + pz * sd * (w / 2 + side + 1.0); if (!inPoly(x, z)) continue; if (ch(.55)) neem(x, z, .18, rr(.9, 1.5)); else if (ch(.5)) palm(x, z, .18, rr(.9, 1.3)); }
   }
@@ -1535,6 +1577,41 @@ for (const n of RG.nodes) {
     for (let s = -1.2; s <= 1.2; s += 1.2) navRect(x + e.dx * dir * s - e.w / 2 - 2.6, z + e.dz * dir * s - e.w / 2 - 2.6, x + e.dx * dir * s + e.w / 2 + 2.6, z + e.dz * dir * s + e.w / 2 + 2.6, 1, true);
     F.box(n.x + e.dx * dir * (d0 + 2.6) + px * (e.w / 4), .12, n.z + e.dz * dir * (d0 + 2.6) + pz * (e.w / 4), e.w / 2, .02, .3, PAINT, -Math.atan2(e.dz, e.dx)); }
 }
+/* medians between paired carriageways: kerbed strips with grass, palms and twin-arm masts, broken at junctions for the turning pockets */
+const JUNCS = RG.nodes.filter(n => n.edges.length >= 3);
+const nearJunc = (x, z, d) => { for (const n of JUNCS) if ((n.x - x) ** 2 + (n.z - z) ** 2 < d * d) return true; return false; };
+for (const r of DRIVE) {
+  if (!r.pair) continue; const o = r.pairWith; if (!o || (o.pairWith === r && DRIVE.indexOf(o) < DRIVE.indexOf(r))) continue;   // each pair once
+  let mast = 9;
+  for (let i = 0; i + 1 < r.pts.length; i++) { const a = r.pts[i], b = r.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l < 1) continue; const ux = dx / l, uz = dz / l, ry = -Math.atan2(dz, dx);
+    for (let t = 3; t < l; t += 6) { const x = a[0] + ux * t, z = a[1] + uz * t, q = nearestOnRoad(o, x, z); if (!q || q[0] > 26 || q[3] * ux + q[4] * uz > -.8) continue;
+      const hw = (q[0] - r.w / 2 - o.w / 2) / 2 - .12; if (hw < .45) continue; const mx = (x + q[1]) / 2, mz = (z + q[2]) / 2; if (nearJunc(mx, mz, 15)) continue;
+      F.box(mx, 0, mz, 6.3, .24, hw * 2, 0xd0ccc0, ry); F.tex = hw > .9 ? 3 : 7; F.box(mx, .24, mz, 6.0, .04, hw * 2 - .4, hw > .9 ? LAWN : PAVE, ry); F.tex = 0;
+      if (hw >= .8 && ++mast >= 6) { mast = 0; tLamp(mx, mz, Math.atan2(ux, -uz)); } else if (hw >= .7 && mast % 3 === 1) palm(mx, mz, .26, rr(.9, 1.3)); else if (hw >= .5 && DET) { F.tex = 3; F.box(mx, .28, mz, 2.4, .5, Math.min(1.2, hw * 1.4), 0x24522a, ry); F.tex = 0; } } }
+}
+/* roundabout islands: kerb ring, grass, a ring of palms and a high mast in the middle */
+for (const r of DRIVE) if (r.island && r.island.rad > 2) { const { x, z, rad } = r.island; F.cyl(x, 0, z, rad + .3, rad + .3, .26, 0xd0ccc0, 24); F.tex = 3; F.cyl(x, .26, z, rad, rad, .06, LAWN, 24); F.tex = 0;
+  const n = Math.max(5, Math.round(rad / 2.2)); for (let k = 0; k < n; k++) { const a = k / n * 6.283; palm(x + Math.cos(a) * (rad - 1.6), z + Math.sin(a) * (rad - 1.6), .3, rr(1.0, 1.4)); }
+  F.tex = 3; F.cyl(x, .3, z, rad * .5, rad * .5, .55, 0x24522a, 16); F.tex = 0; F.cyl(x, .3, z, .22, .14, 14, 0x26282c, 8); F.box(x, 13.9, z, 2.6, .14, 2.6, 0x26282c);
+  for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { F.box(x + a * 1.1, 13.6, z + b * 1.1, .6, .25, .4, 0x26282c); bulb('High mast', [x + a * 1.1, 13.55, z + b * 1.1], [x + a * 1.1, 12.8, z + b * 1.1], { size: 3.6, lum: 80, r: .18, c: 'y', nav: true, night: true }); }
+  pool(x, .33, z, rad * 2.4, .4, 'y'); occ.push([x - rad, 0, z - rad, x + rad, .9, z + rad, 0]); navRect(x - rad - .4, z - rad - .4, x + rad + .4, z + rad + .4, 0); }
+/* lane arrows before junctions on the multi-lane one-way roads, and traffic signals where arterials cross outside the wall */
+const arrow = (x, z, ux, uz, kind) => { const px = -uz, pz = ux, Q = (cx, cz, ax, az, bx, bz, lw, ll) => MK.quad([cx - ax * ll - bx * lw, .135, cz - az * ll - bz * lw], [cx + ax * ll - bx * lw, .135, cz + az * ll - bz * lw], [cx + ax * ll + bx * lw, .135, cz + az * ll + bz * lw], [cx - ax * ll + bx * lw, .135, cz - az * ll + bz * lw], UP, PAINT);
+  if (kind === 0) { Q(x, z, ux, uz, px, pz, .14, 1.3); Q(x + ux * 1.5, z + uz * 1.5, ux, uz, px, pz, .5, .22); Q(x + ux * 1.9, z + uz * 1.9, ux, uz, px, pz, .3, .2); Q(x + ux * 2.25, z + uz * 2.25, ux, uz, px, pz, .12, .18); }
+  else { const sd = kind; Q(x, z, ux, uz, px, pz, .14, 1.0); Q(x + ux * .9 + px * sd * .4, z + uz * .9 + pz * sd * .4, px, pz, ux, uz, .14, .5); Q(x + ux * .9 + px * sd * 1.05, z + uz * .9 + pz * sd * 1.05, px, pz, ux, uz, .4, .22); Q(x + ux * .9 + px * sd * 1.4, z + uz * .9 + pz * sd * 1.4, px, pz, ux, uz, .2, .18); } };
+const signals = [];
+for (const n of JUNCS) {
+  const inc = n.edges.map(e => ({ e, dir: e.a === n ? -1 : 1 })).filter(o => !o.e.oneWay || o.dir > 0);   // edges whose traffic arrives at n
+  for (const { e, dir } of inc) {
+    const ux = e.dx * dir, uz = e.dz * dir, px = -uz, pz = ux, lanes = e.oneWay ? Math.max(1, e.lanes) : Math.max(1, e.lanes / 2 | 0), lw = e.oneWay ? e.w / lanes : e.w / 2 / lanes;
+    if (lanes >= 2 && e.len > 28) { const turns = { L: false, S: false, R: false }; for (const f of n.edges) { if (f === e) continue; const fd = f.a === n ? 1 : -1; if (f.oneWay && fd < 0) continue; const c = (f.dx * fd) * ux + (f.dz * fd) * uz, cr = (f.dx * fd) * px + (f.dz * fd) * pz; if (c > .6) turns.S = true; else if (cr > 0) turns.R = true; else turns.L = true; }
+      const s0 = e.len - e.w / 2 - 12; for (let k = 0; k < lanes; k++) { const off = e.oneWay ? -e.w / 2 + (k + .5) * lw : (k + .5) * lw, kind = k === lanes - 1 && turns.R ? 1 : k === 0 && turns.L && !turns.S ? -1 : k === 0 && turns.L && lanes > 2 ? -1 : 0; const sx = e.a.x + e.dx * (dir > 0 ? s0 : e.len - s0), sz = e.a.z + e.dz * (dir > 0 ? s0 : e.len - s0); arrow(sx + px * off, sz + pz * off, ux, uz, kind); } }
+    if (!inPoly(n.x, n.z) && n.edges.length >= 4 && n.edges.filter(f => f.arterial).length >= 3 && e.arterial && !DRIVE.some(q => q.island && (q.island.x - n.x) ** 2 + (q.island.z - n.z) ** 2 < 70 * 70)) { n.sig = true; const d0 = e.w / 2 + 2.6 + 2.0 + 1.2, x = n.x - ux * d0 + px * (e.w / 2 + 1.0), z = n.z - uz * d0 + pz * (e.w / 2 + 1.0), grp = Math.abs(ux) > Math.abs(uz) ? 'EW' : 'NS';
+      F.cyl(x, .2, z, .09, .07, 4.6, 0x26282c, 6); F.box(x - px * 1.6, 4.5, z - pz * 1.6, .1, .1, 3.4, 0x26282c, -Math.atan2(uz, ux) + Math.PI / 2); const hx = x - px * 3.0, hz = z - pz * 3.0; F.box(hx, 3.5, hz, .36, 1.05, .3, 0x111113, -Math.atan2(uz, ux));
+      for (const [k, c] of [[0, 'r'], [1, 'y'], [2, 'g']]) signals.push(bulb('Traffic signal', [hx - ux * .17, 4.35 - k * .33, hz - uz * .17], [hx - ux * 1.2, 3.9, hz - uz * 1.2], { size: 2.2, lum: 18, r: .1, c, sig: grp + c })); } }
+}
+const sigState = (grp, t) => { const ph = (t / 56) % 1, ns = grp === 'NS'; if (FX.go > 0) return 'g'; if (FX.stop > 0) return 'r'; return ns ? (ph < .45 ? 'g' : ph < .5 ? 'y' : 'r') : (ph < .5 ? 'r' : ph < .95 ? 'g' : 'y'); };
+function stepSignals(t) { for (const b of signals) { const st = sigState(b.sig.slice(0, 2), t); b.on = b.sig[2] === st ? 1 : .03; } }
 // gates: the wall opens where the mapped roads leave the compound; vehicles slow there
 const GATES = CITY.gates.map(g => { const i = ['N', 'E', 'S', 'W'].indexOf(g.side), a = POLY[i], b = POLY[(i + 1) % 4], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), nx = dz / L, nz = -dx / L; return { ...g, nx, nz }; });
 for (const g of GATES) { for (const n of RG.nodes) if ((n.x - g.x) ** 2 + (n.z - g.z) ** 2 < 40 * 40) n.gate = true; }
